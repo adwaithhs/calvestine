@@ -30,8 +30,11 @@ const VERTS=[[0.816141, 1.307233, 0.128211], [2.095477, -2.126137, 0.174053], [0
 const P=TRIS.flat().map(i=>V(...VERTS[i]));
 // a black face closes the front opening; it is part of the cloak, so chains can be painted across it
 const CLOTH=P.length,RIM=[[2.095477, -2.126137, 0.174053], [1.314829, -0.574569, 0.174053], [1.001476, 0.369517, 0.174053], [0.601639, 0.449412, 0.174053], [0.530672, 0.725319, 0.174053], [0.270462, 0.887708, 0.174053], [0.135132, 0.84093, 0.174053], [0.0, 0.843194, 0.174053], [-0.135132, 0.84093, 0.174053], [-0.270462, 0.887708, 0.174053], [-0.530672, 0.725319, 0.174053], [-0.601639, 0.449412, 0.174053], [-1.001476, 0.369517, 0.174053], [-1.314829, -0.574569, 0.174053], [-2.095477, -2.126137, 0.174053]].map(p=>V(...p));
-for(const t of THREE.ShapeUtils.triangulateShape(RIM.map(p=>new THREE.Vector2(p.x,p.y)),[])){
-  const [a,b,c]=t.map(i=>RIM[i]),ccw=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0;P.push(a,ccw?b:c,ccw?c:b)}
+// one half is triangulated and then mirrored, so that the face is as symmetric as the mesh
+const HALF=[...RIM.slice(0,RIM.length/2+.5),V(0,RIM[0].y,RIM[0].z)],flip=p=>V(-p.x,p.y,p.z);
+for(const t of THREE.ShapeUtils.triangulateShape(HALF.map(p=>new THREE.Vector2(p.x,p.y)),[])){
+  const [a,b,c]=t.map(i=>HALF[i]),ccw=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0,u=ccw?b:c,w=ccw?c:b;
+  P.push(a,u,w,flip(a),flip(w),flip(u))}
 const geo=new THREE.BufferGeometry().setFromPoints(P);geo.computeVertexNormals();
 const bright=new THREE.Color(0x8e1c24),deep=new THREE.Color(0x3a0a12),shade=[];
 for(const p of P){const c=deep.clone().lerp(bright,Math.min(1,Math.max(0,(p.y+1.9)/3.2)));shade.push(c.r,c.g,c.b)}
