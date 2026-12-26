@@ -11,18 +11,25 @@ export function createStage({distance, height = 0}) {
   addAtmosphere(scene);
   scene.fog = null;
   const controls = new OrbitControls(camera, renderer.domElement);
-  const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); };
-  addEventListener('resize', resize); resize();
+  controls.enablePan = false;                              // two fingers only zoom, so the model cannot be lost
+  const bar = document.getElementById('bar');
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.setViewOffset(innerWidth, innerHeight, 0, bar.offsetHeight / 2, innerWidth, innerHeight);   // centre the model above the buttons
+  };
+  addEventListener('resize', resize);
+  new ResizeObserver(resize).observe(bar); resize();
 
   const look = (x, y, z) => {
     // step further back on a narrow (upright phone) screen
     const far = distance * Math.max(1, 1.1 / camera.aspect);
     controls.target.set(0, height, 0);
+    controls.minDistance = distance * .6; controls.maxDistance = far * 2;
     camera.position.set(x, y, z).normalize().multiplyScalar(far).add(controls.target);
     controls.update();
   };
 
-  const bar = document.getElementById('bar');
   function row(label, items) {
     const div = document.createElement('div');
     div.append(label);
@@ -39,6 +46,10 @@ export function createStage({distance, height = 0}) {
     ['top', () => look(0, 1, -.01)], ['top back', () => look(0, .8, -.7)]]);
   row('Time', [['normal', () => speed = 1], ['slow', () => speed = .25], ['pause', () => speed = 0]]);
   look(.8, .3, 1);
+  const hide = document.createElement('button');
+  hide.id = 'hide'; hide.textContent = 'hide buttons';
+  hide.onclick = () => hide.textContent = bar.classList.toggle('closed') ? 'show buttons' : 'hide buttons';
+  bar.prepend(hide);
 
   function start(frame) {
     const clock = new THREE.Clock();
