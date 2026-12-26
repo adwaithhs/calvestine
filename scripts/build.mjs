@@ -11,7 +11,7 @@ const read = f => readFileSync(f, 'utf8');
 async function page(template, entry) {
   const {outputFiles} = await esbuild.build({
     entryPoints: [entry], bundle: true, minify: true, format: 'esm', write: false,
-    loader: {'.glb': 'binary'}, legalComments: 'none',
+    loader: {'.glb': 'binary', '.svg': 'text'}, legalComments: 'none',
   });
   const js = outputFiles[0].text.replaceAll('</script', '<\\/script');
   return read(template).replace('/*CODE*/', () => js);
@@ -27,6 +27,10 @@ const pages = {
   'dragon-demo.html': read('assets/viewers/dragon.html'),
   'wraith-demo.html': read('assets/viewers/wraith.html'),
 };
+// Templates name an icon as %icon:name%; it is replaced by the Material icon itself.
+const icons = html => html.replace(/%icon:(\w+)%/g, (_, name) =>
+  read(`node_modules/@material-design-icons/svg/filled/${name}.svg`).replace('<svg ', '<svg class="icon" aria-hidden="true" '));
+for (const name in pages) pages[name] = icons(pages[name]);
 // A page compares its version with version.txt on the server to spot a newer build.
 const version = createHash('sha256').update(Object.values(pages).join('')).digest('hex').slice(0, 7);
 const update = read('src/pages/update.html');

@@ -1,5 +1,7 @@
 // Plays a level by itself from a script, with play, pause, single frame and restart, and a readout of where it is.
 // A route is a generator: each value it yields is one fixed step of 1/60 s, saying which keys are held.
+import {icons, show} from './icons.js';
+
 const FPS = 60;
 const still = {x: 0, y: 0, jump: false};
 
@@ -36,7 +38,7 @@ export function createAutoplay(route, api) {
   };
   auto.show = () => {
     const time = (frame / FPS).toFixed(2), p = api.P;
-    el.querySelector('[data-a=toggle]').textContent = running && !done ? '\u23f8' : '\u25b6';
+    show(el.querySelector('[data-a=toggle]'), running && !done ? icons.pause : icons.play);
     for (const b of el.querySelectorAll('[data-a=restart],[data-a=quit]')) b.style.display = auto.active ? '' : 'none';
     text.textContent = auto.active
       ? `${time} s  frame ${frame}\n${label}\n${api.state()}  ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`
@@ -44,9 +46,11 @@ export function createAutoplay(route, api) {
   };
 
   el.style.display = 'flex';
+  for (const name of ['step', 'restart']) el.querySelector(`[data-a=${name}]`).innerHTML = icons[name];
+  el.querySelector('[data-a=quit]').innerHTML = icons.close;
   el.addEventListener('click', e => {
-    const a = e.target.dataset.a;
-    e.target.blur?.();           // so that Space does not press it again
+    const button = e.target.closest('button'), a = button?.dataset.a;
+    button?.blur();           // so that Space does not press it again
     if (a === 'toggle') auto.toggle();
     else if (a === 'step') auto.step();
     else if (a === 'restart') { restart(); running = true; }

@@ -53,30 +53,41 @@ export function createMovement(colliders, {on = () => {}} = {}) {
 
   // All the boxes as one surface: how far a point is from it, and which way is out. Where two faces meet at an
   // angle inwards, the surface runs round a quarter circle instead, so a sharp corner is walked like a curved ramp.
+  // Everything that touches blocks uses this: walking, falling, arriving from a blink, and the cloak.
+  const pos = [0, 0, 0], neg = [0, 0, 0];
   function field(point) {
-    const near = [];
+    let nearest = null, only = 0;
+    pos.fill(0); neg.fill(0);
     for (const m of colliders) {
       if (!isBox(m)) continue;
       const c = contact(m, point);
-      if (c && c.d < FILLET + R) near.push({d: c.d, n: c.n, mesh: m});
+      if (!c) continue;
+      if (!nearest || c.d < nearest.d) nearest = {d: c.d, n: c.n, mesh: m};
+      const u = FILLET - c.d;
+      if (u <= 0) continue;
+      only++;
+      // the strongest pull along each axis, so that boxes side by side count once and do not make a bump
+      for (let k = 0; k < 3; k++) {
+        const v = u * c.n.getComponent(k);
+        if (v > pos[k]) pos[k] = v; else if (-v > neg[k]) neg[k] = -v;
+      }
     }
-    if (!near.length) return;
-    near.sort((a, b) => a.d - b.d);
-    // in a narrow gap, two curves would run into each other: keep them to what fits
-    let radius = FILLET;
-    for (const a of near) for (const b of near) {
-      if (a.n.dot(b.n) < -.9) radius = Math.min(radius, Math.max(R, (a.d + b.d) / 2));
+    if (!nearest) return;
+    if (only < 2) return {d: nearest.d, n: nearest.n.clone(), mesh: nearest.mesh};
+    const len = Math.hypot(...pos.map((p, k) => Math.max(p, neg[k])));
+    const n = V(pos[0] - neg[0], pos[1] - neg[1], pos[2] - neg[2]);
+    return {d: FILLET - len, n: n.lengthSq() > 1e-8 ? n.normalize() : nearest.n.clone(), mesh: nearest.mesh};
+  }
+  // move a point out until it is a player's radius clear of the surface; returns what it was up against
+  function clear(point) {
+    let hit;
+    for (let pass = 0; pass < 4; pass++) {
+      const f = field(point);
+      if (!f || f.d >= R - 1e-4) break;
+      point.addScaledVector(f.n, R - f.d);
+      hit ||= f;
     }
-    const out = {d: near[0].d, n: near[0].n.clone(), mesh: near[0].mesh};
-    for (let i = 1; i < near.length; i++) {
-      const c = near[i], along = out.n.dot(c.n);
-      const r = radius * Math.sqrt(Math.max(0, 1 - along * along));   // nothing for faces that are level with each other
-      const u = r - out.d, v = r - c.d;
-      if (u <= 0 || v <= 0) continue;
-      const len = Math.hypot(u, v);
-      out.d = r - len; out.n.multiplyScalar(u).addScaledVector(c.n, v).normalize();
-    }
-    return out;
+    return hit;
   }
 
   // tip everything that belongs to the body over, from one surface onto the next
@@ -246,24 +257,22 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     let ride = null;
     for (let i = 0; i < steps; i++) {
       S.P.addScaledVector(S.vel, dt / steps);
+      const c = clear(S.P);
+      if (c) {
+        const into = S.vel.dot(c.n);
+        if (dropped?.mesh === c.mesh) { if (into < 0) S.vel.addScaledVector(c.n, -into); }          // slide off it
+        // the ground always catches you; other faces do if you are surging or gliding into them
+        // and, once you have stopped rising, so does one you are steering into, just as walking into it would
+        else if (into <= .5 && (c.n.y > .5 || sticky && into < -1 || S.vel.y <= .5 && dir.dot(c.n) < -.3)) {
+          if (S.gliding && c.n.y < .5) on('glideToWall');
+          attach(c.mesh, c.n, input); return;
+        } else if (into < 0) S.vel.addScaledVector(c.n, -into);
+      }
       for (const m of colliders) {
-        if (isBox(m)) {
-          const c = contact(m, S.P);
-          if (!c || c.d >= R) continue;
-          S.P.copy(c.at).addScaledVector(c.n, R);
-          const into = S.vel.dot(c.n);
-          if (dropped?.mesh === m) { if (into < 0) S.vel.addScaledVector(c.n, -into); continue; }   // slide off it
-          // the ground always catches you; other faces do if you are surging or gliding into them
-          if (into <= .5 && (c.n.y > .5 || sticky && into < -1)) {
-            if (S.gliding && c.n.y < .5) on('glideToWall');
-            attach(m, c.n, input); return;
-          }
-          if (into < 0) S.vel.addScaledVector(c.n, -into);
-        } else {
-          const n = hitDragon(m); if (!n) continue;
-          if (n.y > .6) ride = m;
-          else if (S.gliding) { S.cling = {mesh: m, local: m.worldToLocal(S.P.clone())}; S.vel.set(0, 0, 0); S.spent = false; return; }
-        }
+        if (isBox(m)) continue;
+        const n = hitDragon(m); if (!n) continue;
+        if (n.y > .6) ride = m;
+        else if (S.gliding) { S.cling = {mesh: m, local: m.worldToLocal(S.P.clone())}; S.vel.set(0, 0, 0); S.spent = false; return; }
       }
     }
     S.ground = ride;
@@ -284,11 +293,8 @@ export function createMovement(colliders, {on = () => {}} = {}) {
 
   // push out of everything, for a place you were put rather than moved to
   function collide() {
-    for (const m of colliders) {
-      if (!isBox(m)) { hitDragon(m); continue; }
-      const c = contact(m, S.P);
-      if (c && c.d < R) S.P.copy(c.at).addScaledVector(c.n, R);
-    }
+    for (const m of colliders) if (!isBox(m)) hitDragon(m);
+    clear(S.P);
   }
 
   function move(dt, input) {
@@ -312,9 +318,10 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     else if (a.type === 'CLING' && !isBox(a.mesh)) S.cling = {mesh: a.mesh, local: a.local.clone()};
     else if (a.type === 'AIR') S.hang = 1;
     else {
-      const c = contact(a.mesh, S.P);
-      S.P.copy(c.at).addScaledVector(c.n, R);
-      attach(a.mesh, c.n);
+      const face = contact(a.mesh, S.P);
+      S.P.copy(face.at).addScaledVector(face.n, R);       // on the face aimed at, then out to the curve if near a corner
+      const c = clear(S.P) || {n: face.n, mesh: a.mesh};
+      attach(c.mesh, c.n);
       if (c.n.y < .5) align = {yaw: flat(c.n).lengthSq() > .1 ? Math.atan2(-c.n.x, -c.n.z) : S.yaw, pitch: c.n.y < -.5 ? -.45 : -.1, t: .5};
     }
   }
@@ -331,5 +338,5 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     return {at, n: f.n};
   }
 
-  return {S, reset, carry, move, jump, look, collide, land, surface};
+  return {S, reset, carry, move, jump, look, collide, clear, land, surface};
 }

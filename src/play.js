@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
 import {createMinimap} from './minimap.js';
 import {createAutoplay} from './autoplay.js';
+import {icons,show} from './icons.js';
 import {createMovement,R,G} from './movement.js';
 import {arcPoint,flightTime,naturalFlight} from './flight.js';
 import {createShards} from './motion.js';
@@ -140,6 +141,7 @@ function arrival(mesh,point,normal){
     l.addScaledVector(normal,-(R+.4));l.x=inside(l.x,h.x);l.z=inside(l.z,h.z);l.y=h.y+R;type='LAND';
   }else{l.addScaledVector(normal,R+.05);type=Math.abs(normal.y)<.5?'WALL':'CLING'}
   if(onBeast(mesh))type=type==='LAND'?'RIDE':'CLING';
+  else{const at=mesh.localToWorld(l.clone());M.clear(at);l.copy(mesh.worldToLocal(at))} // out to the curve near a corner
   return {type,mesh,local:l,normal:normal.clone().round()};
 }
 const toScreen=p=>{const s=p.clone().project(camera);return {x:(s.x+1)/2*W,y:(1-s.y)/2*H,front:s.z<1}};
@@ -347,7 +349,7 @@ function hud(real,shown,color){
   tag.style.display=playing&&aiming?'block':'none';
   tag.style.left=cursor.x+22+'px';tag.style.top=cursor.y+8+'px';tag.style.color=hex(color);
   tag.textContent=shown?names[shown.type]+(usable(shown)?'  '+Math.round(P.distanceTo(targetPos(shown)))+'m':''):aiming?'NO TARGET':'';
-  noteT-=real;$('msg').textContent=noteT>0?note:'';
+  noteT-=real;show($('msg'),noteT>0?note:'');
   const k=(key,txt)=>'<span><b>'+key+'</b>'+txt+'</span> ';
   const hint=k('WASD','move / turn aim view')+k('Space','surge, hold to glide')+k('Hold right','aim')+k('Left click','strike / cancel');
   $('keys').style.visibility=auto?.active?'hidden':'';
@@ -355,8 +357,8 @@ function hud(real,shown,color){
   // where the dragon is, and the quest's next target, pinned to the screen edge when out of view
   const next=level.tasks?.find(t=>!ticked.has(t[1]));
   const goal=next?.[2]?next[2]==='beast'?wpos(beast):V(...next[2]):null;
-  pin(tag3d,wpos(beast),'\u25c6',35);
-  pin(goalTag,goal,'\u2605',0);
+  pin(tag3d,wpos(beast),icons.diamond,35);
+  pin(goalTag,goal,icons.star,0);
   minimap?.(camera,P,S.yaw,goal,wpos(beast));
 }
 // put a marker over a point in the world, with its distance; hidden when nearer than `near` and in view
@@ -368,7 +370,7 @@ function pin(el,p,icon,near){
   if(off){const a=Math.atan2(-v.y,v.x);x=W/2+Math.cos(a)*(W/2-50);y=H/2+Math.sin(a)*(H/2-100)}
   if(TOUCH&&y>H-230&&(x>W-250||x<170))y=H-230;
   el.style.display=off||p.distanceTo(P)>near?'block':'none';
-  el.style.transform=`translate(${x}px,${y}px)`;el.innerHTML=icon+'<br>'+Math.round(p.distanceTo(P))+'m';
+  el.style.transform=`translate(${x}px,${y}px)`;show(el,icon+'<br>'+Math.round(p.distanceTo(P))+'m');
 }
 
 /* ---- input ---- */
@@ -494,15 +496,15 @@ const ticked=new Set();
 function moved_(event){done(event);if(event==='surge'||event==='jump')buzz(10)}
 function done(event){
   if(!level.tasks||ticked.has(event)||!level.tasks.some(t=>t[1]===event))return;
-  ticked.add(event);showTasks();say(level.tasks.find(t=>t[1]===event)[0]+' \u2713',1.2);
+  ticked.add(event);showTasks();say(level.tasks.find(t=>t[1]===event)[0]+' '+icons.check,1.2);
 }
 let tasksOpen=!TOUCH;
 function showTasks(){
   if(!level.tasks)return;
   const el=$('tasks');el.style.display='block';
   const next=level.tasks.find(t=>!ticked.has(t[1]));
-  el.innerHTML='<b>'+ticked.size+' / '+level.tasks.length+(tasksOpen?' \u25be':' \u25b8')+'</b>'+(tasksOpen?'':'<em>'+(next?'\u2605 '+next[0]:'All done')+'</em>')+
-    (tasksOpen?level.tasks.map(([name,e])=>'<span class="'+(ticked.has(e)?'done':e===next?.[1]?'next':'')+'">'+(ticked.has(e)?'\u2713 ':'\u00b7 ')+name+'</span>').join(''):'');
+  el.innerHTML='<b>'+ticked.size+' / '+level.tasks.length+(tasksOpen?icons.down:icons.arrow)+'</b>'+(tasksOpen?'':'<em>'+(next?icons.star+' '+next[0]:'All done')+'</em>')+
+    (tasksOpen?level.tasks.map(([name,e])=>'<span class="'+(ticked.has(e)?'done':e===next?.[1]?'next':'')+'">'+(ticked.has(e)?icons.check:'<i></i>')+' '+name+'</span>').join(''):'');
 }
 $('tasks').addEventListener('click',e=>{e.stopPropagation();tasksOpen=!tasksOpen;showTasks()});
 if(level.title){$('start').querySelector('h1').textContent=level.title;document.title='Calvestine: '+level.title}
