@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
+import {createShards} from './motion.js';
 import dragonGLB from '../assets/models/dragon.glb';
 import wraithGLB from '../assets/models/wraith.glb';
 import {createDragon,pushOut} from './dragon.js';
@@ -87,6 +88,7 @@ colliders.push(...dragon.parts);
 const hero=new THREE.Group();scene.add(hero);
 const body=new THREE.Group();hero.add(body);
 const wraith=createWraith(wraithModel);body.add(wraith.group);
+const shards=createShards(scene),moved=V(),wasAt=V();
 
 /* blink target visuals */
 const dagger=wraith.thrown;scene.add(dagger);
@@ -221,7 +223,7 @@ function launch(a){
   const from=P.clone().add(V(0,.5,0)),to=targetPos(a);
   dart={a,t:0,from,lift:clearLift(from,to),dur:Math.min(2,.7+from.distanceTo(to)/90)};
   dlook={yaw:0,pitch:0};
-  smooth();
+  smooth();shards.burst(P,false);
 }
 const dartAt=u=>arcPoint(dart.from,targetPos(dart.a),THREE.MathUtils.clamp(u,0,1),dart.lift);
 function finishEarly(){
@@ -235,7 +237,7 @@ function lookAround(dx,dy){
 function arrive(){
   const a=dart.a;dart=null;smooth();
   const from=P.clone(),to=targetPos(a),dir=to.clone().sub(from);
-  buzz(22);P.copy(to);vel.set(0,0,0);ground=wall=cling=null;hang=kick=0;flash=.35;trail(from,P);
+  buzz(22);P.copy(to);vel.set(0,0,0);ground=wall=cling=null;hang=kick=0;flash=.35;trail(from,P);shards.burst(P,true);
   if(Math.hypot(dir.x,dir.z)>2)yaw=Math.atan2(dir.x,dir.z); // keep facing the way you travelled
   yaw+=dlook.yaw;pitch=.15+dlook.pitch*.5; // and where you were looking
   if(a.type==='LAND'||a.type==='RIDE'){ground=a.mesh;groundLocal.copy(a.local)}
@@ -394,7 +396,10 @@ function updateView(real){
     body.rotation.x=ground?Math.min(Math.hypot(vel.x,vel.z)*.016,.2):.3;
   }
   body.position.y=ground?Math.sin(elapsed*2.6)*.04+.04:0;
-  wraith.update(real,{speed:vel.length(),attack:atkT,throwing:!!dart});
+  // how the body is moving, measured, so that walls and the dragon's back count too
+  moved.copy(P).sub(wasAt).divideScalar(Math.max(real,.001));wasAt.copy(P);if(moved.length()>30)moved.set(0,0,0);
+  wraith.update(real,{velocity:ground&&onBeast(ground)||cling?vel:moved,attack:atkT,throwing:!!dart});
+  shards.update(real);
   placeCamera(real);
   sky.position.copy(camera.position);
 
@@ -604,5 +609,5 @@ requestAnimationFrame(frame);
 
 if(location.hash.includes('test'))window.game={get P(){return P},set P(v){P.copy(v);ground=wall=cling=null;hang=0;vel.set(0,0,0)},V,beast,dragon,hero,camera,colliders,
   state:()=>({ground:!!ground,beast:onBeast(ground),cling:!!cling,dart:!!dart,aiming,P:P.toArray().map(x=>+x.toFixed(2)),health}),
-  arrival,launch,pickAt,toScreen,wpos,step:(n,dt=1/60)=>{for(let i=0;i<n;i++)step(dt,dt);updateView(dt);renderer.render(scene,camera)},
+  render:()=>renderer.render(scene,camera),key:(c,v)=>keys[c]=v,jump,attack,arrival,launch,pickAt,toScreen,wpos,step:(n,dt=1/60)=>{for(let i=0;i<n;i++)step(dt,dt);updateView(dt);renderer.render(scene,camera)},
   play:()=>setPlaying(true),stop:()=>{playing=false},look:(y,p)=>{yaw=y;pitch=p}};

@@ -1,5 +1,6 @@
 // The player: the wraith model, its floating daggers, and the dagger it throws.
 import * as THREE from 'three';
+import {createCloth, createLag} from './motion.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // A dagger is built from dozens of little solids, each rune stroke included: draw them as one mesh per material.
@@ -56,20 +57,61 @@ export function createWraith(gltf) {
     new THREE.MeshBasicMaterial({color: 0xff4a3a, transparent: true, opacity: .45, depthWrite: false}));
   thrown.add(streak);
 
+  // a red slash behind each blade while it cuts: a ribbon through where its hilt and tip have just been
+  const SPAN = 7, slashes = daggers.map(() => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPAN * 6), 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(SPAN * 8), 4));
+    geo.setIndex(Array.from({length: SPAN - 1}, (_, k) => [2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2]).flat());
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return {mesh, trail: []};
+  });
+  function slash(cutting) {
+    group.updateMatrixWorld(true);
+    daggers.forEach(({d}, i) => {
+      const {mesh, trail} = slashes[i];
+      if (cutting) trail.unshift([.2, .57].map(y => group.worldToLocal(d.localToWorld(new THREE.Vector3(0, y, 0)))));
+      else trail.pop();
+      trail.length = Math.min(trail.length, SPAN);
+      mesh.visible = trail.length > 1;
+      const pos = mesh.geometry.attributes.position, col = mesh.geometry.attributes.color;
+      for (let k = 0; k < SPAN; k++) {
+        const pair = trail[Math.min(k, trail.length - 1)];
+        if (!pair) continue;
+        pair.forEach((v, e) => { pos.setXYZ(2 * k + e, v.x, v.y, v.z); col.setXYZW(2 * k + e, 1, .12 + e * .25, .08, (1 - k / (SPAN - 1)) * (e ? .9 : .35)); });
+      }
+      pos.needsUpdate = col.needsUpdate = true;
+    });
+  }
+
   const materials = new Set();
   group.traverse(o => o.isMesh && materials.add(o.material));
   let faded = false, time = 0, regrow = 1;
+  const sway = createCloth(cloak), lag = createLag(), local = new THREE.Vector3(), turn = new THREE.Quaternion();
+  const AXIS = new THREE.Vector3(0, 1, 0), tilt = new THREE.Quaternion(), rest = daggers.map(({d}) => d.quaternion.clone());
 
-  function update(real, {speed, attack, throwing}) {
+  function update(real, {velocity, attack, throwing}) {
+    // velocity as the body sees it
+    local.copy(velocity).applyQuaternion(group.getWorldQuaternion(turn).invert());
+    sway(local, real);
+    const behind = lag(local, real);
     time += real;
     if (throwing) regrow = 0; else regrow = Math.min(1, regrow + real * 4);     // daggers are endless
     daggers.forEach(({pivot, d, home, scale}, i) => {
       const side = i ? -1 : 1;
-      pivot.rotation.y = attack > 0 ? -Math.sign(home.x) * Math.sin(attack / .3 * Math.PI) * 1.6 : 0;
-      d.position.y = home.y + Math.sin(time * 2.3 + side) * .09;
+      // a strike: draw back, then cross in front, one blade just after the other
+      const u = attack > 0 ? THREE.MathUtils.clamp((1 - attack / .3) * 1.25 - i * .25, 0, 1) : 0;
+      const back = Math.sin(Math.min(1, u / .3) * Math.PI) * (u < .3 ? 1 : 0), cut = u < .3 ? 0 : Math.sin((u - .3) / .7 * Math.PI);
+      const s = Math.sign(home.x);
+      pivot.rotation.y = s * back * .5 - s * cut * 1.9;
+      d.position.set(home.x / (1 + cut * .25), home.y + Math.sin(time * 2.3 + side) * .09 + back * .5 - cut * .75, home.z + cut * .9)
+        .addScaledVector(behind, 1 / inner.scale.x * .45);
+      d.quaternion.copy(rest[i]).premultiply(tilt.setFromAxisAngle(AXIS, -s * cut * .9));
       d.scale.setScalar(scale * (i === 0 ? Math.max(.001, throwing ? 0 : regrow) : 1));
     });
-    cloak.scale.z = 1 + Math.min(speed * .025, .8);
+    slash(attack > 0 && attack < .24);
     if (faded !== throwing) {
       faded = throwing;
       for (const m of materials) { m.transparent = faded; m.opacity = faded ? .18 : 1; m.needsUpdate = true; }

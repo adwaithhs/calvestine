@@ -38,6 +38,7 @@ export function createDragon(gltf) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   }
+  const hide = [];                                 // what is drawn, by bone
   for (const set of groups.values()) {
     const merged = new THREE.Mesh(mergeGeometries(set.map(m => {
       m.updateMatrix();
@@ -45,6 +46,7 @@ export function createDragon(gltf) {
     })), set[0].material.clone());
     merged.frustumCulled = false;
     set[0].parent.add(merged);
+    hide.push({mesh: merged, bone: set[0].parent.name, base: merged.material.emissive.clone()});
     for (const m of set) { m.visible = false; Object.assign(m.material, {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); }
   }
 
@@ -61,7 +63,47 @@ export function createDragon(gltf) {
     flapping += (want - flapping) * (1 - Math.exp(-1.5 * dt));
     flap.setEffectiveWeight(flapping);
     glide.setEffectiveWeight(1 - flapping);
+    for (const [bone, q] of posed) bone.quaternion.multiply(q.invert());   // take last frame's pose change off
+    posed.length = 0;
     mixer.update(dt);
+    pose();
+  }
+
+  // ---- warnings: a charge is being built up. kind is 'breath' or 'charge', t runs from 0 to 1.
+  let warning = null, clock = 0;
+  const posed = [], euler = new THREE.Euler(), glow = new THREE.Color();
+  const BREATH = {waist: .0, chest: .0, neck1: .2, neck2: .34, neck3: .48, head: .62, jaw: .62};
+  function bend(name, x, z = 0) {
+    const bone = gltf.scene.getObjectByName(name), q = new THREE.Quaternion().setFromEuler(euler.set(x, 0, z));
+    bone.quaternion.multiply(q); posed.push([bone, q]);
+  }
+  function pose() {
+    const k = warning ? THREE.MathUtils.smoothstep(warning.t, 0, .6) : 0;
+    gltf.scene.rotation.x = 0; gltf.scene.position.set(0, 0, 0);
+    if (!warning) return;
+    if (warning.kind === 'breath') {          // head drawn up and back, jaws opening
+      bend('neck1', -.45 * k); bend('neck2', -.3 * k); bend('neck3', .3 * k); bend('head', .35 * k); bend('jaw', .65 * k);
+    } else {                                  // the whole body coils: rears back, neck folded, wings high
+      gltf.scene.rotation.x = -.4 * k; gltf.scene.position.set(0, 1.5 * k, -4 * k);
+      bend('neck1', -.5 * k); bend('neck2', -.2 * k); bend('neck3', .6 * k); bend('head', .35 * k);
+      bend('wing_L', 0, .45 * k); bend('wing_R', 0, -.45 * k);
+      for (let i = 1; i < 5; i++) bend('tail' + i, .18 * k);
+    }
+  }
+  function warn(next) {
+    warning = next;
+    for (const {mesh, bone, base} of hide) {
+      mesh.material.emissive.copy(base);
+      if (!warning) continue;
+      const t = warning.t, beat = .5 + .5 * Math.sin(t * t * 55);             // pulses faster as it nears
+      if (warning.kind === 'breath') {                                           // heat climbs from chest to mouth
+        if (!(bone in BREATH)) continue;
+        const heat = THREE.MathUtils.clamp((t - BREATH[bone] * .9) * 2.6, 0, 1);
+        mesh.material.emissive.lerp(glow.set(t > .85 ? 0xffc040 : 0xd85a08), heat * (.7 + .3 * beat));
+      } else {                                                  // short flashes over the whole hide, own colours between
+        mesh.material.emissive.lerp(glow.set(0xc8d8ff), Math.min(1, t * 1.6) * beat ** 5 * .6);
+      }
+    }
   }
 
   const spot = V(), nearPoint = V(), local = V();
@@ -87,7 +129,7 @@ export function createDragon(gltf) {
     for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); part.visible = false; lit.delete(part); }
   }
 
-  return {group, parts, animate, nearest, flash, fade};
+  return {group, parts, animate, warn, nearest, flash, fade};
 }
 
 const tmp = V(), best = V();
