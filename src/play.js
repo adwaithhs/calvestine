@@ -4,6 +4,7 @@ import {load} from './load.js';
 import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
+import {createMinimap} from './minimap.js';
 import {createMovement,R,G} from './movement.js';
 import {arcPoint,flightTime,naturalFlight} from './flight.js';
 import {createShards} from './motion.js';
@@ -253,6 +254,9 @@ function step(dt,real){
 /* ---- drawing ---- */
 const $=id=>document.getElementById(id);
 const tag3d=document.createElement('div');tag3d.className='hud wp';document.body.insertBefore(tag3d,$('start')); // points to the dragon
+const goalTag=document.createElement('div');goalTag.className='hud wp goal';document.body.insertBefore(goalTag,$('start'));
+const minimap=level.tasks&&createMinimap($('map'),colliders);
+if(minimap)$('map').style.display='block';
 function placeCamera(real){
   let pos,q,fov=70;
   if(aiming){
@@ -353,14 +357,23 @@ function hud(real,shown,color){
   const k=(key,txt)=>'<span><b>'+key+'</b>'+txt+'</span> ';
   const hint=k('WASD','move / turn aim view')+k('Space','jump, twice to climb, hold to glide')+k('Shift','dash')+k('C','climb down')+k('Hold right','aim')+k('Left click','strike / cancel');
   if($('keys').innerHTML!==hint)$('keys').innerHTML=hint;
-  // where the dragon is, pinned to the screen edge when out of view
-  const p=wpos(beast),v=p.clone().applyMatrix4(camera.matrixWorldInverse),at=toScreen(p);
+  // where the dragon is, and the quest's next target, pinned to the screen edge when out of view
+  const next=level.tasks?.find(t=>!ticked.has(t[1]));
+  const goal=next?.[2]?next[2]==='beast'?wpos(beast):V(...next[2]):null;
+  pin(tag3d,wpos(beast),'\u25c6',35);
+  pin(goalTag,goal,'\u2605',0);
+  minimap?.(camera,P,S.yaw,goal,wpos(beast));
+}
+// put a marker over a point in the world, with its distance; hidden when nearer than `near` and in view
+function pin(el,p,icon,near){
+  if(!p){el.style.display='none';return}
+  const v=p.clone().applyMatrix4(camera.matrixWorldInverse),at=toScreen(p);
   let {x,y}=at;
   const off=v.z>0||x<30||x>W-30||y<90||y>H-70;
   if(off){const a=Math.atan2(-v.y,v.x);x=W/2+Math.cos(a)*(W/2-50);y=H/2+Math.sin(a)*(H/2-100)}
   if(TOUCH&&y>H-230&&(x>W-250||x<170))y=H-230;
-  tag3d.style.display=off||p.distanceTo(P)>35?'block':'none';
-  tag3d.style.transform=`translate(${x}px,${y}px)`;tag3d.innerHTML='\u25c6<br>'+Math.round(p.distanceTo(P))+'m';
+  el.style.display=off||p.distanceTo(P)>near?'block':'none';
+  el.style.transform=`translate(${x}px,${y}px)`;el.innerHTML=icon+'<br>'+Math.round(p.distanceTo(P))+'m';
 }
 
 /* ---- input ---- */
@@ -492,8 +505,9 @@ let tasksOpen=!TOUCH;
 function showTasks(){
   if(!level.tasks)return;
   const el=$('tasks');el.style.display='block';
-  el.innerHTML='<b>'+ticked.size+' / '+level.tasks.length+(tasksOpen?' \u25be':' \u25b8')+'</b>'+
-    (tasksOpen?level.tasks.map(([name,e])=>'<span class="'+(ticked.has(e)?'done':'')+'">'+(ticked.has(e)?'\u2713 ':'\u00b7 ')+name+'</span>').join(''):'');
+  const next=level.tasks.find(t=>!ticked.has(t[1]));
+  el.innerHTML='<b>'+ticked.size+' / '+level.tasks.length+(tasksOpen?' \u25be':' \u25b8')+'</b>'+(tasksOpen?'':'<em>'+(next?'\u2605 '+next[0]:'All done')+'</em>')+
+    (tasksOpen?level.tasks.map(([name,e])=>'<span class="'+(ticked.has(e)?'done':e===next?.[1]?'next':'')+'">'+(ticked.has(e)?'\u2713 ':'\u00b7 ')+name+'</span>').join(''):'');
 }
 $('tasks').addEventListener('click',e=>{e.stopPropagation();tasksOpen=!tasksOpen;showTasks()});
 if(level.title){$('start').querySelector('h1').textContent=level.title;document.title='Calvestine: '+level.title}

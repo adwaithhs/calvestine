@@ -19,6 +19,7 @@ An obstacle course on its own page, using the same movement code as the game. Pl
 - [x] Build the course (simple geometric shapes), with a checklist
 - [x] Dash, glide (flying into a wall grabs it), roof to wall, wall to adjacent wall
 - [x] Show on screen when a nearby wall can be climbed
+- [x] Minimap and a marker for the next step, on the course
 - [ ] Owner: try the controls and say what feels wrong
 - [ ] Animate: run, jump and land, dash, glide, climb and wall moves, blink, slopes
 
@@ -40,6 +41,7 @@ The dragon has only been tried in open sky.
 
 - [ ] Decide the dragon's objective and put it in the game
 - [ ] Decide on the setting (a ruin, castle spires, or the city)
+- [ ] A real quest system (the course has only a simple list in a fixed order), and whether the game gets a minimap
 - [ ] Win and lose screens
 
 ## Revisit later

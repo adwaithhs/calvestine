@@ -31,13 +31,22 @@ export default {
     beast.lookAt(-6, 20, 0);
     return 1;
   },
-  // the checklist: what each line needs to see happen
+  // the quest, in order: name, what to see happen, and where to go for it ('beast' is the dragon; none: anywhere)
   tasks: [
-    ['Move', 'move'], ['Jump', 'jump'], ['Dash', 'dash'], ['Glide', 'glide'],
-    ['Climb a wall', 'climb'], ['Wall to roof', 'wallToRoof'], ['Roof to wall', 'roofToWall'],
-    ['Wall to next wall', 'adjacentWall'], ['Glide into a wall', 'glideToWall'],
-    ['Blink to ground or roof', 'blink:LAND'], ['Blink to a wall', 'blink:WALL'],
-    ['Blink onto the dragon', 'blink:RIDE'], ['Blink to cling', 'blink:CLING'], ['Blink in mid-air', 'blink:AIR'],
-    ['Walk on a slope', 'slope'],
+    ['Move', 'move', [0, 0, -54]],
+    ['Jump up the steps', 'jump', [0, 1.6, -48]],
+    ['Dash across the gap', 'dash', [0, 4.8, -14]],
+    ['Climb the tower', 'climb', [0, 3, 3]],
+    ['Climb onto the roof', 'wallToRoof', [0, 18, 3]],
+    ['Climb down off the roof', 'roofToWall', [0, 18, 3.5]],
+    ['Climb onto the next wall', 'adjacentWall', [-25, 3, 7]],
+    ['Glide off the tower', 'glide', [0, 18, 8]],
+    ['Glide into the tall wall', 'glideToWall', [30, 12, 40]],
+    ['Walk up a slope', 'slope', [20, 3, -40]],
+    ['Blink to the landing pad', 'blink:LAND', [36, 2, 8]],
+    ['Blink onto a wall', 'blink:WALL', [30, 12, 40]],
+    ['Blink onto the dragon', 'blink:RIDE', 'beast'],
+    ['Blink to cling to it', 'blink:CLING', 'beast'],
+    ['Blink into mid-air', 'blink:AIR'],
   ],
 };

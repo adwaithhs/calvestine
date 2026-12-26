@@ -31,7 +31,7 @@
 ## Logic
 
 ### Files
-`src/play.js` holds input, camera, blinking and HUD; `src/movement.js` holds how the player moves; `src/levels/` holds the city (game) and the obstacle course.
+`src/play.js` holds input, camera, blinking and HUD; `src/movement.js` holds how the player moves; `src/levels/` holds the city (game) and the obstacle course. A level with `tasks` also gets the checklist, the minimap (`src/minimap.js`) and a star over the next step's place.
 
 ### Main loop
 `frame` -> `step` (simulation) -> `updateView` (camera, markers, HUD) -> render.
