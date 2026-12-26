@@ -1,0 +1,36 @@
+# Blink Assassin (prototype)
+
+A movement and controls prototype: a cloak-and-dagger assassin who teleports to thrown daggers, over a city of cuboid buildings with a flying dragon. The goal is to destroy its 4 glowing weak points. The beast does not fight back yet.
+
+## Run it
+
+- **Desktop:** open `dist/blink-assassin.html` in a browser. It works offline.
+- **Phone:** run `npm run serve`, then open `http://<computer-ip>:8000/blink-assassin.html` on a phone on the same Wi-Fi.
+- **Preview the touch layout on desktop:** add `#touch` to the URL and reload.
+
+## Build
+
+Edit the files in `src/`, not the built file. Then:
+
+    npm install
+    npm run build
+
+To rebuild the models after changing a viewer in `assets/viewers/`:
+
+    npx playwright install chromium
+    npm run assets
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `src/` | Game code: `main.js` (loop, movement, blink, input), `dragon.js`, `hero.js`, `template.html` |
+| `assets/models/` | The dragon and wraith as `.glb` (they open in Blender) |
+| `assets/viewers/` | The model viewers the `.glb` files are exported from |
+| `scripts/` | Build and model export |
+| `dist/` | The built game |
+| `docs/` | [Controls, rules and logic](docs/design.md), third-party licences |
+
+## Third-party
+
+Three.js 0.160.0, MIT licence (see `docs/licenses/three.txt`).

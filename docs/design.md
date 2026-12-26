@@ -1,0 +1,94 @@
+# Controls, rules and logic
+
+## Controls
+
+| Action | Desktop | Phone |
+|---|---|---|
+| Move / run on walls | WASD | Left thumb |
+| Look | Mouse | Drag open screen |
+| Aim a blink | Hold right click, move, release | Hold AIM, drag, lift |
+| Cancel aim | Left click | Drag onto CANCEL |
+| Rotate / tilt / zoom aim view | A D / W S / wheel | Drag / drag / pinch |
+| Blink early during flight | Click | Tap AIM |
+| Chain the next aim during flight | Hold right click | Hold AIM |
+| Jump / leap off wall | Space | JUMP |
+| Climb a wall | Space twice while facing it | JUMP twice |
+| Strike | Left click | STRIKE |
+| Pause / restart | Esc / R | Pause button, then Restart |
+
+## Design rules
+
+1. The player chooses **where** to go; the game handles how to get there.
+2. No auto aim. The target is where the player points.
+3. Touch buttons never move or disappear during play. They dim or light up.
+4. Slow-mo slows the world; it does not stop it.
+
+## Logic
+
+### Main loop
+`frame` -> `step` (simulation) -> `updateView` (camera, markers, HUD) -> render.
+Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, camera and dagger flight use real time.
+
+### Player states
+
+| State | Stored in | Behaviour |
+|---|---|---|
+| On ground / riding beast | `ground`, `groundLocal` | Follows the surface it stands on |
+| On wall | `wall` | W/S up and down, A/D sideways, relative to the wall |
+| Clinging | `cling` | Held in place (underside, beast, after a strike) |
+| Floating | `hang` | No gravity for 1 s after a blink into open air |
+| Falling / jumping | `vel` | Normal gravity |
+
+Positions on moving things are stored in the object's local space, so they follow the dragon's limbs.
+
+### Dragon
+`assets/models/dragon.glb` holds the rig and two clips, `flap` and `glide`, recorded from the flight viewer's cruise pose.
+It flaps when climbing and mostly glides when sinking (`animate` in `src/dragon.js`).
+
+### Blink
+1. `startAim` opens the god's-eye camera (`godPose`) after a 0.15 s hold.
+2. `pickAt` turns the pointer position into a target. A weak point counts only if the pointer is on its diamond. Range is `RANGE` (110).
+3. `arrival` decides where you end up: `LAND`, `WALL`, `RIDE` or `CLING`. A hit within 3.5 units below the top of a wall puts you on the roof.
+4. `release` throws only if the pointer has moved, so an accidental press does nothing.
+5. `launch` starts the flight. `clearLift` raises the arc to clear buildings. Flight lasts 0.7 to 2 s.
+6. `arrive` places the player. `finishEarly` (available after 0.2 s) blinks to the dagger's current position instead.
+
+### Combat
+Each weak point has 3 hit points. Arriving on one strikes it once; `attack` strikes any within 4.5 units.
+
+### Collision
+The player is a sphere (radius `R`). City blocks are oriented boxes; each dragon part is a convex solid tested against its own faces (`collide`, `pushOut`).
+On the dragon you can stand on anything that faces up, except the wings: a blink onto a wing clings to it.
+
+### Screen and input
+- `measure` and `toGame` turn the picture sideways on an upright touch device and remap touches.
+- Desktop uses pointer lock; touch uses pointer events, one role per finger (move, dagger, look).
+- Look speed, aim speed, button size, handedness and vibration are saved in `localStorage` (`blinkSens`).
+
+## Tuning
+
+| What | Where |
+|---|---|
+| Player radius, gravity, blink range, slow-mo speed | `R`, `G`, `RANGE`, `SLOW` |
+| Run and wall speed | `moveDir().multiplyScalar(11)`, `wallRun` |
+| Flight time | `dur` in `launch` |
+| Dragon path and speed | `moveBeast` |
+| Wingbeat speed | `FLAP_SPEED` in `src/dragon.js` |
+| Model sizes | `DRAGON_SCALE`, `WRAITH_SCALE` in `scripts/export-assets.mjs` |
+| City layout | the `seed` value under `/* city */` |
+| Default sensitivity and layout | `sens` |
+
+## Known limitations
+
+- Blinks are unlimited.
+- Wall running works on buildings only, not on the dragon.
+- While clinging, a beating wing can pass through the player.
+- You can target places the character cannot see, and the dagger does not collide in flight.
+- You keep falling while aiming, so the target can drift under the pointer.
+- Vibration and orientation lock depend on the browser.
+- Tested with scripted and emulated-phone checks; comfort needs testing on real devices.
+
+## Possible next steps
+
+Give the beast attacks (shaking you off, swiping rooftops), then revisit blink limits.
+

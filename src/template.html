@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Blink Assassin - desktop demo</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111827;font:14px system-ui,sans-serif;color:#fff}
+canvas{display:block}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #000}
+#state{top:14px;left:50%;transform:translateX(-50%);padding:6px 18px;border-radius:20px;font-weight:700;letter-spacing:1px;background:#000a;white-space:nowrap}
+#count{left:16px;top:16px;font-size:16px}
+#keys{left:50%;bottom:16px;transform:translateX(-50%);background:#000a;padding:8px 16px;border-radius:8px;white-space:nowrap}
+#keys b{background:#fff;color:#111;border-radius:4px;padding:1px 7px;margin:0 4px 0 12px;text-shadow:none}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-4px;border:1px solid #fff;border-radius:50%}
+#cursor{width:28px;height:28px;margin:-16px;border:2px solid;border-radius:50%}
+#tag{font-weight:700;font-size:13px;white-space:nowrap}
+#slow{inset:0;border:6px solid #5bf;box-sizing:border-box;background:radial-gradient(transparent 50%,rgba(30,80,210,.4));display:none}
+#flash{inset:0;background:#bef;opacity:0}
+#msg{left:0;right:0;top:64px;text-align:center;font-size:18px;font-weight:700}
+.wp{color:#ff6b78;font-weight:700;text-align:center;width:60px;margin:-30px 0 0 -30px;left:0;top:0}
+#start{position:fixed;inset:0;background:rgba(8,10,20,.84);display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+td{padding:3px 12px;text-align:left} td:first-child{text-align:right;color:#7df}
+table{margin:12px auto}
+.tb{position:fixed;display:none;border-radius:50%;background:#0007;border:2px solid #fffa;box-sizing:border-box;align-items:center;justify-content:center;font-weight:700;font-size:13px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#bAtk,#bDag,#bJump{width:calc(var(--d)*var(--s,1));height:calc(var(--d)*var(--s,1));right:calc(var(--x)*var(--s,1) - var(--d)*var(--s,1)/2 + var(--sr,env(safe-area-inset-right)));bottom:calc(var(--y)*var(--s,1) - var(--d)*var(--s,1)/2)}
+#bAtk{--d:96px;--x:82px;--y:80px;border-color:#f56;background:#a0182866}
+#bDag{--d:78px;--x:150px;--y:170px;border-color:#6fe}
+#bJump{--d:66px;--x:200px;--y:64px}
+.lefty #bAtk,.lefty #bDag,.lefty #bJump{right:auto;left:calc(var(--x)*var(--s,1) - var(--d)*var(--s,1)/2 + var(--sl,env(safe-area-inset-left)))}
+.lefty #bCancel{right:auto;left:16px} .lefty #bPause{left:auto;right:12px} .lefty #count{left:auto!important;right:12px}
+.tb{flex-direction:column;line-height:1.1;transition:transform .06s,opacity .15s} .tb *{pointer-events:none}
+.tb svg{width:46%;height:46%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tb small{font-size:10px;letter-spacing:.5px} #bPause svg{width:60%;height:60%}
+.tb.down{transform:scale(.9);background:#fff4}
+#rest{position:fixed;display:none;width:96px;height:96px;border-radius:50%;border:2px dashed #fff6;pointer-events:none;left:calc(48px + var(--sl,env(safe-area-inset-left)));bottom:40px;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fffa}
+.lefty #rest{left:auto;right:calc(48px + var(--sr,env(safe-area-inset-right)))}
+#count b{font-size:20px;margin-right:4px;color:#ff5566}
+.cols{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap}
+.opt button.wide{width:auto;padding:0 10px;font-size:14px}
+#start>div{margin:auto;padding:6px}
+.touch .cols{flex-wrap:nowrap;gap:10px} .touch table{margin:0;font-size:11px} .touch td{padding:2px 5px} .touch .opt{margin:4px;white-space:nowrap} .touch #start p{margin:6px}
+.tb.off{opacity:.45}
+#bAtk.ready{background:#e0243c;box-shadow:0 0 20px #f56} #bDag.ready{background:#1a8f86aa;box-shadow:0 0 16px #6fe}
+#bCancel{right:calc(16px + var(--sr,env(safe-area-inset-right)));top:14px;width:76px;height:76px;border-color:#f88}
+#bPause{left:calc(12px + var(--sl,env(safe-area-inset-left)));top:44px;width:38px;height:38px}
+#stick,#knob{position:fixed;display:none;border-radius:50%;pointer-events:none}
+#stick{width:120px;height:120px;margin:-60px;border:2px solid #fff8;background:#0003}
+#knob{width:52px;height:52px;margin:-26px;background:#fffb}
+html.turned{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
+.touch,.touch body{touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+.touch #keys{display:none!important}
+.touch #state{font-size:12px;top:8px;padding:4px 12px}
+.touch #count{left:calc(12px + var(--sl,env(safe-area-inset-left)));top:12px;font-size:13px}
+.touch #msg{top:40px;font-size:15px}
+.touch #cursor{width:42px;height:42px;margin:-23px}
+.touch #start{font-size:13px;overflow:auto} .touch h1{margin:4px} .touch td{padding:1px 8px}
+html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
+html:not(.touch) .touchonly{display:none}
+.opt{margin:6px;cursor:default} .opt button{font-size:18px;width:40px;height:32px;margin:0 8px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="hud" id="slow"></div><div class="hud" id="flash"></div>
+<div class="hud" id="state"></div><div class="hud" id="count"></div>
+<div class="hud" id="cross"></div><div class="hud" id="cursor"></div><div class="hud" id="tag"></div>
+<div class="hud" id="msg"></div><div class="hud" id="keys"></div>
+<div id="stick"></div><div id="knob"></div>
+<div id="rest">MOVE</div><div class="tb" id="bDag"><svg viewBox="0 0 24 24"><path d="M4 20l5-5M7 13l4 4M10 14L20 4l-2 7-6 5z"/></svg><small>AIM</small></div><div class="tb" id="bJump"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg><small>JUMP</small></div><div class="tb" id="bAtk"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20M15 19l4-4M5 15l4 4"/></svg><small>STRIKE</small></div><div class="tb" id="bCancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>CANCEL</small></div><div class="tb" id="bPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
+<div id="start"><div>
+<h1>Blink Assassin</h1><p id="result"></p>
+<div class="cols"><table>
+<tr><td>Hold right click</td><td>Slow-mo aim. Move the mouse, release to throw</td></tr>
+<tr><td>While aiming</td><td>A/D rotate, W/S tilt, wheel zoom, left click cancels</td></tr>
+<tr><td>Dagger in flight</td><td>Mouse looks around. Click to blink early, hold right click to aim again</td></tr>
+<tr><td>WASD / Space</td><td>Move / jump</td></tr>
+<tr><td>Space twice by a wall</td><td>Climb. WASD runs, Space leaps off</td></tr>
+<tr><td>Left click</td><td>Attack</td></tr>
+<tr><td>R / Esc</td><td>Restart / pause</td></tr>
+</table>
+<div>
+<div class="opt" data-k="look">Look speed <button data-d="-1">-</button><span></span><button data-d="1">+</button></div>
+<div class="opt" data-k="aim">Aim speed <button data-d="-1">-</button><span></span><button data-d="1">+</button></div>
+<div class="opt touchonly" data-k="size">Button size <button data-d="-1">-</button><span></span><button data-d="1">+</button></div>
+<div class="opt touchonly"><button class="wide" data-t="lefty"></button><button class="wide" data-t="buzz"></button></div>
+<div class="opt"><button class="wide" id="restart">Restart</button></div>
+</div></div>
+<p><b id="go">Click to play</b></p>
+</div></div>
+<script type="module">/*GAME*/</script>
+</body>
+</html>

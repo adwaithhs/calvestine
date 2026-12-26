@@ -1,0 +1,17 @@
+{
+  "name": "blink-assassin",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "scripts": {
+    "assets": "node scripts/export-assets.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "python3 -m http.server 8000 -d dist"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  }
+}
