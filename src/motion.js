@@ -27,21 +27,22 @@ export function createCloth(body) {
     o.frustumCulled = false;
   });
   const drag = spring(55, 7), lift = spring(70, 6), goal = V(), up = V();
-  let time = 0;
+  let phaseNow = 0, speed = 0;
 
   // vel is in the body's own space, in world units per second
   return function sway(vel, dt) {
-    time += dt;
     const d = drag(goal.set(vel.x, 0, vel.z).multiplyScalar(-.085).clampLength(0, 1.25), dt);
     // falling lifts and spreads the hem; rising draws it in
     const f = lift(up.set(0, THREE.MathUtils.clamp(-vel.y * .035, -.25, .85), 0), dt).y;
-    const speed = Math.min(1, Math.hypot(vel.x, vel.z) / 11);
+    speed += (Math.min(1, Math.hypot(vel.x, vel.z) / 11) - speed) * (1 - Math.exp(-6 * dt));
+    // the ripple's position is added up frame by frame: time × rate would leap whenever the rate changed
+    phaseNow += dt * (3 + 7 * speed);
     for (const {o, p, rest} of pieces) {
       const a = p.array;
       for (let i = 0; i < a.length; i += 3) {
         const x = rest[i], y = rest[i + 1], z = rest[i + 2];
         const w = y >= TOP ? 0 : Math.min(1, (TOP - y) / (TOP - HEM)) ** 1.5;
-        const ripple = w * (.035 + .17 * speed), phase = time * (3 + 7 * speed) - w * 4;
+        const ripple = w * (.035 + .17 * speed), phase = phaseNow - w * 4;
         const wave = Math.sin(phase + Math.abs(x) * 1.9), side = Math.sin(phase * .8 + x * 1.3);
         const spread = 1 + w * Math.max(-.2, f) * .5;
         a[i] = x * spread + d.x * w + side * ripple * .5;
