@@ -1,5 +1,22 @@
 // The player: the wraith model, its floating daggers, and the dagger it throws.
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// A dagger is built from dozens of little solids, each rune stroke included: draw them as one mesh per material.
+function weld(node) {
+  node.updateMatrixWorld(true);
+  const toNode = node.matrixWorld.clone().invert(), byMaterial = new Map(), meshes = [];
+  node.traverse(o => o.isMesh && meshes.push(o));
+  for (const m of meshes) {
+    const g = m.geometry.clone().applyMatrix4(toNode.clone().multiply(m.matrixWorld));
+    const flat = g.index ? g.toNonIndexed() : g;
+    for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
+    if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
+    byMaterial.get(m.material).push(flat);
+  }
+  node.clear();
+  for (const [material, list] of byMaterial) node.add(new THREE.Mesh(mergeGeometries(list), material));
+}
 
 function relight(root) {
   root.traverse(o => {
@@ -19,6 +36,7 @@ export function createWraith(gltf) {
   // Each dagger hangs from a pivot on the body's axis, so that a strike can sweep it round the front.
   const daggers = ['daggerA', 'daggerB'].map(n => {
     const d = gltf.scene.getObjectByName(n), pivot = new THREE.Group();
+    weld(d);
     inner.add(pivot); pivot.add(d);
     return {pivot, d, home: d.position.clone(), scale: d.scale.x};
   });

@@ -8,3 +8,4 @@
 - Use packages where they help; do not reinvent, and do not add one for a few lines of code.
 - Edit `src/`, then `npm run build`. `dist/` is committed. Pushing `main` publishes to GitHub Pages.
 - The owner may push changes too: pull before editing.
+- Show visual changes to the owner in chat (screenshots or video) before pushing them.

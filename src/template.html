@@ -60,6 +60,9 @@ html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);tran
 html:not(.touch) .touchonly{display:none}
 #about{font-size:12px;opacity:.75} #about a{color:#7df;display:inline-block;padding:4px}
 .touch #about{font-size:11px}
+#dbg{position:fixed;right:8px;top:8px;display:none;padding:5px 8px;border-radius:6px;background:#000a;font:11px/1.35 ui-monospace,monospace;white-space:pre;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.touch #dbg{right:auto;left:calc(12px + var(--sl,env(safe-area-inset-left)));top:90px;font-size:10px}
+.lefty #dbg{left:auto;right:12px;top:40px}
 .opt{margin:6px;cursor:default} .opt button{font-size:18px;width:40px;height:32px;margin:0 8px;cursor:pointer}
 </style>
 </head>
@@ -70,6 +73,7 @@ html:not(.touch) .touchonly{display:none}
 <div class="hud" id="msg"></div><div class="hud" id="keys"></div>
 <div id="stick"></div><div id="knob"></div>
 <div id="rest">MOVE</div><div class="tb" id="bDag"><svg viewBox="0 0 24 24"><path d="M4 20l5-5M7 13l4 4M10 14L20 4l-2 7-6 5z"/></svg><small>AIM</small></div><div class="tb" id="bJump"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg><small>JUMP</small></div><div class="tb" id="bAtk"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20M15 19l4-4M5 15l4 4"/></svg><small>STRIKE</small></div><div class="tb" id="bCancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>CANCEL</small></div><div class="tb" id="bPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
+<div id="dbg"></div>
 <div id="start"><div>
 <h1>Calvestine</h1><p id="result"></p>
 <div class="cols"><table>
@@ -86,7 +90,7 @@ html:not(.touch) .touchonly{display:none}
 <div class="opt" data-k="aim">Aim speed <button data-d="-1">-</button><span></span><button data-d="1">+</button></div>
 <div class="opt touchonly" data-k="size">Button size <button data-d="-1">-</button><span></span><button data-d="1">+</button></div>
 <div class="opt touchonly"><button class="wide" data-t="lefty"></button><button class="wide" data-t="buzz"></button></div>
-<div class="opt"><button class="wide" id="restart">Restart</button></div>
+<div class="opt"><button class="wide" data-t="debug"></button><button class="wide" id="restart">Restart</button></div>
 </div></div>
 <p><b id="go">Click to play</b></p>
 <p id="about">Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>

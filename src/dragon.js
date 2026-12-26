@@ -1,5 +1,6 @@
 // The beast: the dragon model, its wing animation, and collision against its actual faces.
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FLAP_SPEED = .6;          // a creature this size beats its wings slowly
@@ -31,6 +32,22 @@ export function createDragon(gltf) {
     Object.assign(m.userData, {convex: {tris, planes}, wing: m.parent.name.startsWith('wing'), center: box.getCenter(V()), half: box.getSize(V()).multiplyScalar(.5)});
   }
 
+  const groups = new Map();                       // bone and material -> its solids
+  for (const m of parts) {
+    const key = m.parent.uuid + m.material.emissive.getHex();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  for (const set of groups.values()) {
+    const merged = new THREE.Mesh(mergeGeometries(set.map(m => {
+      m.updateMatrix();
+      return m.geometry.clone().applyMatrix4(m.matrix);
+    })), set[0].material.clone());
+    merged.frustumCulled = false;
+    set[0].parent.add(merged);
+    for (const m of set) { m.visible = false; Object.assign(m.material, {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); }
+  }
+
   const mixer = new THREE.AnimationMixer(gltf.scene);
   const clip = n => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, n));
   const flap = clip('flap'), glide = clip('glide');
@@ -49,8 +66,8 @@ export function createDragon(gltf) {
 
   const spot = V(), nearPoint = V(), local = V();
   // The point of the dragon's hide closest to a world position.
-  function nearest(at) {
-    const hit = {distance: Infinity, point: V(), part: null};
+  function nearest(at, within = Infinity) {
+    const hit = {distance: within, point: V(), part: null};
     for (const m of parts) {
       const {convex, center, half} = m.userData;
       if (m.localToWorld(spot.copy(center)).distanceTo(at) - half.length() > hit.distance) continue;
@@ -60,14 +77,14 @@ export function createDragon(gltf) {
         if (d < hit.distance) { hit.distance = d; hit.part = m; hit.point.copy(nearPoint); }
       }
     }
-    hit.part.localToWorld(hit.point);
+    hit.part?.localToWorld(hit.point);
     return hit;
   }
 
   const lit = new Map();
-  function flash(part) { lit.set(part, {t: .15, was: lit.get(part)?.was ?? part.material.emissive.getHex()}); part.material.emissive.set(0xbb8866); }
+  function flash(part) { lit.set(part, {t: .15, was: lit.get(part)?.was ?? part.material.emissive.getHex()}); part.material.emissive.set(0xbb8866); part.visible = true; }
   function fade(dt) {
-    for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); lit.delete(part); }
+    for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); part.visible = false; lit.delete(part); }
   }
 
   return {group, parts, animate, nearest, flash, fade};

@@ -80,6 +80,10 @@ On the dragon you can stand on anything that faces up, except the wings: a blink
 | City layout | the `seed` value under `/* city */` |
 | Default sensitivity and layout | `sens` |
 
+## Performance
+The city is drawn as one mesh and one set of edges, and the dragon and daggers as one mesh per bone or material; the separate solids remain for collision.
+The corner panel (`src/debug.js`, on/off in the menu) shows frame rate, script and draw time, and draw calls. Tap it to try without the slow-mo tint or at half resolution.
+
 ## Known limitations
 
 - Blinks are unlimited.

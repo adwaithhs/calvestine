@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createDebug} from './debug.js';
 import dragonGLB from '../assets/models/dragon.glb';
 import wraithGLB from '../assets/models/wraith.glb';
 import {createDragon,pushOut} from './dragon.js';
@@ -63,6 +65,19 @@ for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
   box(w,h,d,shades[(rnd()*4)|0],scene,i*24,h/2,j*24);
 }
 
+// One mesh and one set of edges for the whole city: a draw call each, instead of two per block.
+{const solid=[],edges=[];
+  for(const m of colliders){
+    m.updateMatrixWorld(true);
+    const g=m.geometry.clone().applyMatrix4(m.matrixWorld),c=m.material.color,n=g.attributes.position.count;
+    g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:n},()=>[c.r,c.g,c.b]).flat(),3));
+    solid.push(g);edges.push(new THREE.EdgesGeometry(m.geometry).applyMatrix4(m.matrixWorld));
+    m.visible=false;m.clear();
+  }
+  scene.add(new THREE.Mesh(mergeGeometries(solid),new THREE.MeshLambertMaterial({vertexColors:true})),
+    new THREE.LineSegments(mergeGeometries(edges),new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.35})));
+}
+
 /* beast */
 const dragon=createDragon(dragonModel);
 const beast=dragon.group;scene.add(beast);
@@ -95,7 +110,7 @@ let health;
 const R=.75,G=28,RANGE=110,SLOW=.25;
 let dlook={yaw:0,pitch:0};
 let P,vel,ground,groundLocal,wall,cling,hang,kick,yaw,pitch,atkT,beastT=0,playing=false,won,elapsed,note='',noteT=0;
-const sens={look:1.8,aim:1.4,size:1,lefty:false,buzz:true};
+const sens={look:1.8,aim:1.4,size:1,lefty:false,buzz:true,debug:true};
 try{Object.assign(sens,JSON.parse(localStorage.getItem('blinkSens')))}catch(e){}
 let lastJump=-9,noJump=0,aimMoved=0,rmb,held,aiming,god,cursor,target,dart,blend,flash;
 const keys={};
@@ -184,10 +199,18 @@ const usable=a=>a&&a.type!=='FAR';
 function arcPoint(a,b,u,lift){
   return a.clone().lerp(b,u).add(V(0,Math.sin(u*Math.PI)*lift,0));
 }
+const probe=V(),mid=V();
 function clearLift(a,b){
   let lift=Math.min(a.distanceTo(b)*.15,10);
-  const blocked=()=>{for(let i=2;i<=17;i++){const p=arcPoint(a,b,i/20,lift);
-    for(const m of colliders){const l=m.worldToLocal(p.clone()).sub(m.userData.center),h=m.userData.half;
+  // the arc runs straight as seen from above, so anything far from that line cannot be in the way
+  const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz||1,near=[];
+  for(const m of colliders){
+    const h=m.userData.half,c=m.localToWorld(mid.copy(m.userData.center)),r=h.length()+1.4;
+    const t=THREE.MathUtils.clamp(((c.x-a.x)*dx+(c.z-a.z)*dz)/len,0,1);
+    if((a.x+dx*t-c.x)**2+(a.z+dz*t-c.z)**2<r*r)near.push({m,h,c:c.clone(),r2:r*r,inv:m.matrixWorld.clone().invert()});
+  }
+  const blocked=()=>{for(let i=2;i<=17;i++){const u=i/20,p=probe.lerpVectors(a,b,u);p.y+=Math.sin(u*Math.PI)*lift;
+    for(const s of near){if(p.distanceToSquared(s.c)>s.r2)continue;const l=mid.copy(p).applyMatrix4(s.inv).sub(s.m.userData.center),h=s.h;
       if(Math.abs(l.x)<h.x+.8&&Math.abs(l.y)<h.y+.8&&Math.abs(l.z)<h.z+.8)return true}}
     return false};
   while(lift<60&&blocked())lift+=4;
@@ -223,8 +246,8 @@ function arrive(){
 // Nothing strikes by itself: a blink only takes you there.
 function attack(){
   if(atkT>0)return;atkT=.3;
-  const hit=dragon.nearest(P);
-  if(won||hit.distance>REACH)return;
+  const hit=dragon.nearest(P,REACH);
+  if(won||!hit.part)return;
   health--;buzz(40);dragon.flash(hit.part);spark(hit.point);
   if(health<=0){won=true;say('The dragon is slain!',3);
     setTimeout(()=>{if(!won)return;$('result').textContent='You slew the dragon in '+elapsed.toFixed(0)+' seconds.';
@@ -384,12 +407,13 @@ function updateView(real){
   if(spot){marker.position.copy(spot).y-=R-.08;marker.scale.setScalar(Math.max(1,camera.position.distanceTo(spot)/22))}
   you.visible=aiming;you.position.copy(P);you.scale.setScalar(Math.max(1,camera.position.distanceTo(P)/35));
   arc.visible=aiming&&!!spot;
-  if(arc.visible){arc.material.color.set(color);const lift=clearLift(P,spot);arcGeo.setFromPoints(Array.from({length:25},(_,i)=>arcPoint(P,spot,i/24,lift)))}
+  if(arc.visible){arc.material.color.set(color);const lift=clearLift(P,spot),q=arcGeo.attributes.position;
+    for(let i=0;i<25;i++){const p=arcPoint(P,spot,i/24,lift);q.setXYZ(i,p.x,p.y,p.z)}q.needsUpdate=true}
   dagger.visible=!!dart;
   if(dart){const u=dart.t/dart.dur;dagger.position.copy(dartAt(u));if(u<.97)dagger.lookAt(dartAt(u+.03))}
   const under=!ground&&!wall&&cast(P,V(0,-1,0),120);
   drop.visible=dropLine.visible=!!under;
-  if(under){drop.position.copy(under.point).y+=.06;dropLine.geometry.setFromPoints([P.clone(),under.point])}
+  if(under){drop.position.copy(under.point).y+=.06;const q=dropLine.geometry.attributes.position;q.setXYZ(0,P.x,P.y,P.z);q.setXYZ(1,under.point.x,under.point.y,under.point.z);q.needsUpdate=true}
   for(let i=trails.length;i--;){const l=trails[i];l.userData.t-=real;l.material.opacity=Math.max(0,l.userData.t/.6);
     if(l.userData.t<=0){scene.remove(l);l.geometry.dispose();l.material.dispose();trails.splice(i,1)}}
   dragon.fade(real);
@@ -454,7 +478,7 @@ addEventListener('mousemove',e=>{
 });
 addEventListener('wheel',e=>{if(aiming)god.dist=THREE.MathUtils.clamp(god.dist+e.deltaY*.04,25,110)});
 addEventListener('mousedown',e=>{
-  if(!playing||TOUCH||e.target.closest('#start'))return;
+  if(!playing||TOUCH||e.target.closest('#start,#dbg'))return;
   if(dart)finishEarly();
   if(e.button===0){if(rmb)stopAim();else attack()}
   if(e.button===2){rmb=true;held=0}
@@ -481,7 +505,7 @@ function clearTouch(){pressed.forEach(el=>el.classList.remove('down'));pressed.c
 function place(id,x,y){const s=$(id).style;s.display='block';s.left=x+'px';s.top=y+'px'}
 const inside=(id,x,y)=>{const r=$(id).getBoundingClientRect();return Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2)<r.width/2+8};
 addEventListener('pointerdown',e=>{
-  if(!TOUCH||!playing||e.target.closest('#start'))return;
+  if(!TOUCH||!playing||e.target.closest('#start,#dbg'))return;
   e.preventDefault();
   if(e.target.classList.contains('tb')){press(e.pointerId,e.target);buzz(8)}
   const id=e.target.id,p=toGame(e),f={x:p.x,y:p.y,x0:p.x,y0:p.y,role:'look'};
@@ -534,7 +558,7 @@ function touchButtons(){
   for(const id of ['bAtk','bDag','bJump','bCancel','bPause'])show(id,true);
   $('rest').style.display=TOUCH&&playing&&!aiming&&!dart&&![...fingers.values()].some(q=>q.role==='move')?'flex':'none';
   tog('bCancel','off',!aiming);
-  tog('bAtk','ready',!!dart||dragon.nearest(P).distance<REACH);
+  tog('bAtk','ready',!!dart||dragon.nearest(P,REACH).distance<REACH);
   tog('bDag','ready',aiming||!!dart);
 }
 
@@ -545,6 +569,7 @@ function showSens(){
   document.querySelectorAll('.opt[data-k]').forEach(o=>o.querySelector('span').textContent=sens[o.dataset.k].toFixed(1));
   document.querySelector('[data-t=lefty]').textContent=sens.lefty?'Left-handed':'Right-handed';
   document.querySelector('[data-t=buzz]').textContent='Vibration '+(sens.buzz?'on':'off');
+  document.querySelector('[data-t=debug]').textContent='Debug info '+(sens.debug?'on':'off');
   document.documentElement.classList.toggle('lefty',TOUCH&&sens.lefty);
   document.documentElement.style.setProperty('--s',sens.size);
 }
@@ -564,12 +589,16 @@ if(TOUCH){
   $('go').textContent='Tap to play';
 }
 let last=performance.now();
+const debug=createDebug(renderer,()=>{renderer.setSize(W,H)});
 function frame(now){
   requestAnimationFrame(frame);
   const real=Math.min(.05,(now-last)/1000);last=now;
+  const t0=performance.now();
   if(playing)step(real*(aiming||dart?SLOW:1),real);
   updateView(real);touchButtons();
+  const t1=performance.now();
   renderer.render(scene,camera);
+  debug.frame(now,sens.debug,t1-t0,performance.now()-t1,aiming||dart?'slow-mo':'normal');
 }
 requestAnimationFrame(frame);
 
