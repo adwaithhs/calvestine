@@ -1,8 +1,11 @@
 // The obstacle course: one station for each kind of movement, all simple blocks. The dragon hovers in one place.
+import {route} from './course-route.js';
+
 const STONE = 0x8c7b87, SAND = 0xaa9284, DARK = 0x756c80, PALE = 0xb4a08e;
 
 export default {
   title: 'Obstacle course',
+  route,
   spawn: [0, .75, -62], yaw: 0,
   build({box, scene}) {
     box(320, 2, 320, 0x3b2f3d, scene, 0, -1, 0);
@@ -19,12 +22,13 @@ export default {
     // 5. a landing pad, and a wall to glide into
     block(9, 2, 9, 36, 8, STONE);
     block(2, 22, 16, 30, 40, DARK);
-    // 6. slopes: gentle, steep but walkable, and too steep to stand on
+    // 6. slopes: gentle, steep and very steep
     [[.35, 20, SAND], [.65, 29, STONE], [1.1, 38, DARK]].forEach(([angle, x, colour]) => {
-      const ramp = box(7, 1, 18, colour, scene, x, Math.sin(angle) * 9, -36);
-      ramp.rotation.x = -angle;
-      ramp.userData.noClimb = true;
+      box(7, 1, 18, colour, scene, x, Math.sin(angle) * 9, -36).rotation.x = -angle;
     });
+    // 7. an overhang: up the wall and out under the slab above
+    block(10, 10, 2, -22, -23, STONE);
+    box(10, 1, 8, PALE, scene, -22, 10.5, -26);
   },
   beast(beast) {
     beast.position.set(-24, 20, 46);
@@ -34,17 +38,18 @@ export default {
   // the quest, in order: name, what to see happen, and where to go for it ('beast' is the dragon; none: anywhere)
   tasks: [
     ['Move', 'move', [0, 0, -54]],
-    ['Jump up the steps', 'jump', [0, 1.6, -48]],
-    ['Dash across the gap', 'dash', [0, 4.8, -14]],
-    ['Climb the tower', 'climb', [0, 3, 3]],
-    ['Climb onto the roof', 'wallToRoof', [0, 18, 3]],
-    ['Climb down off the roof', 'roofToWall', [0, 18, 3.5]],
-    ['Climb onto the next wall', 'adjacentWall', [-25, 3, 7]],
-    ['Glide off the tower', 'glide', [0, 18, 8]],
-    ['Glide into the tall wall', 'glideToWall', [30, 12, 40]],
+    ['Surge', 'jump', [0, 4.8, -32]],
+    ['Surge again in mid-air', 'surge', [0, 4.8, -14]],
+    ['Walk up the tower', 'climb', [0, 3, 3]],
+    ['Over the top', 'wallToRoof', [0, 18, 4]],
+    ['Down a wall head first', 'roofToWall', [0, 14, 13]],
+    ['Round onto the next wall', 'adjacentWall', [5, 9, 8]],
+    ['Glide', 'glide', [0, 18, 8]],
+    ['Walk under the overhang', 'ceiling', [-22, 10, -27]],
+    ['Glide into a wall', 'glideToWall', [29, 4, 40]],
     ['Walk up a slope', 'slope', [20, 3, -40]],
     ['Blink to the landing pad', 'blink:LAND', [36, 2, 8]],
-    ['Blink onto a wall', 'blink:WALL', [30, 12, 40]],
+    ['Blink onto a wall', 'blink:WALL', [31, 12, 40]],
     ['Blink onto the dragon', 'blink:RIDE', 'beast'],
     ['Blink to cling to it', 'blink:CLING', 'beast'],
     ['Blink into mid-air', 'blink:AIR'],

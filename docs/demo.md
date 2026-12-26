@@ -6,18 +6,17 @@
 
 | Action | Desktop | Phone |
 |---|---|---|
-| Move / run on walls | WASD | Left thumb |
+| Move | WASD | Left thumb |
 | Look | Mouse | Drag open screen |
 | Aim a blink | Hold right click, move, release | Hold AIM, drag, lift |
 | Cancel aim | Left click | Drag onto CANCEL |
 | Rotate / tilt / zoom aim view | A D / W S / wheel | Drag / drag / pinch |
 | Blink early during flight | Click | Tap AIM |
 | Chain the next aim during flight | Hold right click | Hold AIM |
-| Jump / leap off wall | Space | JUMP |
-| Climb a wall | Space twice while facing it | JUMP twice |
-| Climb down from a roof edge | C | JUMP twice at the edge |
-| Dash | Shift | DASH |
-| Glide | Hold Space while falling | Hold JUMP |
+| Go up a wall or down over an edge | Just walk | Just walk |
+| Surge (once more in mid-air) / push off a wall | Space | JUMP |
+| Glide | Hold Space | Hold JUMP |
+| Autoplay (course): play or pause / one frame | P / . | Buttons |
 | Strike | Left click | STRIKE |
 | Pause / restart | Esc / R | Pause button, then Restart |
 
@@ -41,13 +40,15 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 
 | State | Stored in | Behaviour |
 |---|---|---|
-| On ground / riding beast | `ground`, `groundLocal` | Follows the surface it stands on |
-| On wall | `wall` | W/S up and down, A/D sideways, relative to the wall |
-| Clinging | `cling` | Held in place (underside, dragon) |
-| Dashing | `dash` | A short burst, once per time in the air |
-| Gliding | `gliding` | Jump held while falling: slow sink, steerable. Flying into a wall grabs it |
+| On a block, any face | `ground`, `up`, `face` | Walks on it; goes round outer edges and up inner corners |
+| Riding the dragon | `ground`, `groundLocal` | Follows the part it stands on |
+| Clinging | `cling` | Held in place (dragon) |
+| Surging | `surge` | Burst of speed that sticks to what it hits |
+| Gliding | `gliding` | Jump held while falling: slow sink, steerable |
 | Floating | `hang` | No gravity for 1 s after a blink into open air |
-| Falling / jumping | `vel` | Normal gravity |
+| Falling | `vel` | Normal gravity |
+
+On a wall, W is up and A/D sideways. A key held while turning onto a new surface keeps you going the same way until the keys change (or, on the flat, the view is moved).
 
 Positions on moving things are stored in the object's local space, so they follow the dragon's limbs.
 
@@ -80,7 +81,8 @@ On the dragon you can stand on anything that faces up, except the wings: a blink
 | What | Where |
 |---|---|
 | Player radius, gravity, blink range, slow-mo speed | `R`, `G`, `RANGE`, `SLOW` |
-| Run, jump, dash, glide | `RUN`, `JUMP`, `DASH`, `GLIDE` in `src/movement.js` |
+| Run, jump, surge, glide | `RUN`, `JUMP`, `SURGE`, `GLIDE` in `src/movement.js` |
+| Autoplay path | `src/levels/course-route.js` |
 | Flight time | `dur` in `launch` |
 | Dragon path and speed | `beast` in `src/levels/` |
 | Wingbeat speed | `FLAP_SPEED` in `src/dragon.js` |
@@ -96,7 +98,7 @@ The corner panel (`src/debug.js`, on/off in the menu) shows frame rate, script a
 ## Known limitations
 
 - Blinks are unlimited.
-- Wall running works on buildings only, not on the dragon.
+- Walking on any face works on blocks only, not on the dragon.
 - While clinging, a beating wing can pass through the player.
 - You can target places the character cannot see, and the dagger does not collide in flight.
 - You keep falling while aiming, so the target can drift under the pointer.

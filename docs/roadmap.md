@@ -13,15 +13,16 @@
 
 ## Next: the wraith's movement and fluid animation
 
-An obstacle course on its own page, using the same movement code as the game. Plain movement first, then polish the animations while going through it.
+An obstacle course on its own page, using the same movement code as the game. Plain movement first, then polish the animations.
 
-- [x] Move the player's movement out of `main.js` so the course and the game share it
-- [x] Build the course (simple geometric shapes), with a checklist
-- [x] Dash, glide (flying into a wall grabs it), roof to wall, wall to adjacent wall
-- [x] Show on screen when a nearby wall can be climbed
-- [x] Minimap and a marker for the next step, on the course
+Decided: the wraith has no legs to speak of, the cloak is the body. Walking into a wall goes up it (no button), and any face of a block can be walked on, ceilings included. Direction of travel bends with the surface. Dash, jump and glide are one button: tap to surge, hold to glide.
+
+- [x] Shared movement code, course with checklist, minimap and next-step marker
+- [x] Surface walking and surge-and-glide
+- [x] Autoplay round the course, with pause, single frame and frame number
 - [ ] Owner: try the controls and say what feels wrong
-- [ ] Animate: run, jump and land, dash, glide, climb and wall moves, blink, slopes
+- [ ] Cloak animation: flowing lower body, bending over corners, gradual spread into the glide (try on the wraith page with a floor, wall and edge)
+- [ ] Blink and attack animation
 
 ## After that: the dragon's movement
 
@@ -29,6 +30,8 @@ The dragon has only been tried in open sky.
 
 - [ ] Have it move through a place like the game scene
 - [ ] Maybe: a controller for the dragon, to understand how it should move
+
+- [ ] Walking all over the moving dragon, tested on its own course like this one
 
 ## Then: the dragon fights back
 

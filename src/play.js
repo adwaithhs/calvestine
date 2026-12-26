@@ -5,6 +5,7 @@ import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
 import {createMinimap} from './minimap.js';
+import {createAutoplay} from './autoplay.js';
 import {createMovement,R,G} from './movement.js';
 import {arcPoint,flightTime,naturalFlight} from './flight.js';
 import {createShards} from './motion.js';
@@ -139,7 +140,6 @@ function arrival(mesh,point,normal){
     l.addScaledVector(normal,-(R+.4));l.x=inside(l.x,h.x);l.z=inside(l.z,h.z);l.y=h.y+R;type='LAND';
   }else{l.addScaledVector(normal,R+.05);type=Math.abs(normal.y)<.5?'WALL':'CLING'}
   if(onBeast(mesh))type=type==='LAND'?'RIDE':'CLING';
-  if(type==='WALL'&&mesh.userData.noClimb)type='CLING';
   return {type,mesh,local:l,normal:normal.clone().round()};
 }
 const toScreen=p=>{const s=p.clone().project(camera);return {x:(s.x+1)/2*W,y:(1-s.y)/2*H,front:s.z<1}};
@@ -226,10 +226,11 @@ function release(){
 /* ---- movement: see movement.js ---- */
 // what the player is asking for: axes from the keys or the thumb stick, and whether jump is held
 function input(){
+  if(auto?.active)return auto.input;
   if(aiming||dart)return {x:0,y:0,jump:!!keys.Space}; // movement keys steer the view meanwhile
   return {x:(keys.KeyD?1:0)-(keys.KeyA?1:0)||stick.x,y:(keys.KeyW?1:0)-(keys.KeyS?1:0)||stick.y,jump:!!keys.Space};
 }
-const jump=()=>{if(!dart)M.jump()},dash=()=>{if(!dart&&!aiming)M.dash(input())},climbDown=()=>{if(!dart&&!aiming)M.climbDown()};
+const jump=()=>{if(!dart)M.jump(input())};
 let walked=0;
 function step(dt,real){
   if(rmb&&!aiming&&!dart){held+=real;if(held>.15)startAim()}
@@ -247,7 +248,6 @@ function step(dt,real){
   if(S.ground&&!dart){
     const far=Math.hypot(P.x-before.x,P.z-before.z);
     walked+=far;if(walked>5)done('move');
-    if(S.ground.userData.noClimb&&far>.02)done('slope');
   }
 }
 
@@ -257,6 +257,8 @@ const tag3d=document.createElement('div');tag3d.className='hud wp';document.body
 const goalTag=document.createElement('div');goalTag.className='hud wp goal';document.body.insertBefore(goalTag,$('start'));
 const minimap=level.tasks&&createMinimap($('map'),colliders);
 if(minimap)$('map').style.display='block';
+const camUp=V(0,1,0),pose=new THREE.Quaternion(),basisM=new THREE.Matrix4();
+const onWall=()=>!!S.ground&&Math.abs(S.up.y)<.5;
 function placeCamera(real){
   let pos,q,fov=70;
   if(aiming){
@@ -270,10 +272,12 @@ function placeCamera(real){
     q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,d.clone().addScaledVector(f,8).add(V(0,1.5,0)),V(0,1,0)));
   }else{
     const f=lookDir(),right=V(-Math.cos(S.yaw),0,Math.sin(S.yaw));
-    const pivot=P.clone().add(V(0,1.8,0)).addScaledVector(right,.9);
+    // the camera hangs off the surface you are on, so under a ceiling it is below you
+    camUp.lerp(S.up,1-Math.exp(-6*real)).normalize();
+    const pivot=P.clone().addScaledVector(camUp,1.8).addScaledVector(right,.9);
     const reach=pivot.clone().sub(P),len=reach.length(),blocked=cast(P,reach.normalize(),len+.3);
     if(blocked)pivot.copy(P).addScaledVector(reach,Math.max(0,blocked.distance-.3));
-    const back=f.clone().negate(),dist=S.wall?11:8.5,hit=cast(pivot,back,dist);
+    const back=f.clone().negate(),dist=onWall()?11:8.5,hit=cast(pivot,back,dist);
     pos=pivot.addScaledVector(back,hit?Math.max(1,hit.distance-.4):dist);
     q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,pos.clone().add(f),V(0,1,0)));
   }
@@ -286,14 +290,14 @@ function placeCamera(real){
 }
 function updateView(real){
   hero.position.copy(P);
-  if(S.wall){
-    const up=S.wall.n.clone().applyQuaternion(worldQ(S.wall.mesh)),fwd=vel.lengthSq()>1?vel.clone().normalize():V(0,1,0);
-    hero.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(fwd).normalize(),up,fwd));
-    body.rotation.x=.5;
-  }else{
-    hero.rotation.set(0,Math.hypot(vel.x,vel.z)>1.5?Math.atan2(vel.x,vel.z):S.yaw,0);
-    body.rotation.x=S.gliding?1:S.dash?.8:S.ground?Math.min(Math.hypot(vel.x,vel.z)*.016,.2):.3;
-  }
+  // stand on whatever you are on, facing the way you travel; turning from one to the next is eased
+  if(S.ground&&!onBeast(S.ground)){
+    const up=S.up,fwd=S.face;
+    pose.setFromRotationMatrix(basisM.makeBasis(up.clone().cross(fwd).normalize(),up,fwd));
+  }else pose.setFromAxisAngle(V(0,1,0),Math.hypot(vel.x,vel.z)>1.5?Math.atan2(vel.x,vel.z):S.yaw);
+  hero.quaternion.slerp(pose,1-Math.exp(-14*real));
+  const lean=S.gliding?1:S.surge>0?.8:S.ground?Math.min(vel.length()*.016,.2):.3;
+  body.rotation.x+=(lean-body.rotation.x)*(1-Math.exp(-8*real)); // spread out and draw in gradually
   body.position.y=S.ground?Math.sin(elapsed*2.6)*.04+.04:0;
   // how the body is moving, measured, so that walls and the dragon's back count too
   moved.copy(P).sub(wasAt).divideScalar(Math.max(real,.001));wasAt.copy(P);if(moved.length()>30)moved.set(0,0,0);
@@ -315,31 +319,17 @@ function updateView(real){
     for(let i=0;i<25;i++){const p=arcPoint(P,spot,i/24,lift);q.setXYZ(i,p.x,p.y,p.z)}q.needsUpdate=true}
   dagger.visible=!!dart;
   if(dart){const u=dart.t/dart.dur;dagger.position.copy(dartAt(u));if(u<.97)dagger.lookAt(dartAt(u+.03))}
-  const under=!S.ground&&!S.wall&&cast(P,V(0,-1,0),120);
+  const under=!S.ground&&cast(P,V(0,-1,0),120);
   drop.visible=dropLine.visible=!!under;
   if(under){drop.position.copy(under.point).y+=.06;const q=dropLine.geometry.attributes.position;q.setXYZ(0,P.x,P.y,P.z);q.setXYZ(1,under.point.x,under.point.y,under.point.z);q.needsUpdate=true}
   for(let i=trails.length;i--;){const l=trails[i];l.userData.t-=real;l.material.opacity=Math.max(0,l.userData.t/.6);
     if(l.userData.t<=0){scene.remove(l);l.geometry.dispose();l.material.dispose();trails.splice(i,1)}}
   dragon.fade(real);
   for(const s of sparks){s.life-=real;s.m.visible=s.life>0;if(s.life>0){s.m.position.addScaledVector(s.v,real);s.m.scale.setScalar(s.life/.35)}}
-  climbHint();
   hud(real,shown,color);
 }
-// outline the wall you could climb from here, on the face you would grab
-const grab=new THREE.Group();grab.visible=false;scene.add(grab);
-grab.add(new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.8),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false})),
-  new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(2.4,2.8)),new THREE.LineBasicMaterial({color:0xffd34d})));
-function climbHint(){
-  const free=playing&&!S.wall&&!S.cling&&!aiming&&!dart,front=free?M.findWall():null,at=front||(free?M.findLedge():null);
-  grab.visible=!!at;$('climbtag').style.display=at?'block':'none';
-  if(!at)return;
-  const q=worldQ(at.mesh),n=at.n.clone().applyQuaternion(q);
-  grab.position.copy(at.mesh.localToWorld(at.local.clone())).addScaledVector(n,.06-R);
-  grab.quaternion.setFromUnitVectors(V(0,0,1),n);
-  $('climbtag').textContent=front?(TOUCH?'JUMP twice':'Space twice')+' to climb':(TOUCH?'JUMP twice':'C')+' to climb down';
-}
 function hud(real,shown,color){
-  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.dash?['DASH','#fff']:S.gliding?['GLIDING','#f9a']:S.wall?['ON WALL','#ffd34d']:S.cling?['CLINGING','#6bc8ff']
+  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.gliding?['GLIDING','#f9a']:S.surge>0?['SURGE','#fff']:onWall()?['ON WALL','#ffd34d']:S.ground&&S.up.y<-.5?['UPSIDE DOWN','#ffd34d']:S.cling?['CLINGING','#6bc8ff']
     :S.ground?[onBeast(S.ground)?'RIDING THE BEAST':'ON FOOT',onBeast(S.ground)?'#6bc8ff':'#6fa']:S.hang>0?['FLOATING','#fff']:['FALLING','#f96'];
   $('state').textContent=state;$('state').style.color=c;
   $('slow').style.display=aiming||dart?'block':'none';
@@ -355,7 +345,8 @@ function hud(real,shown,color){
   tag.textContent=shown?names[shown.type]+(usable(shown)?'  '+Math.round(P.distanceTo(targetPos(shown)))+'m':''):aiming?'NO TARGET':'';
   noteT-=real;$('msg').textContent=noteT>0?note:'';
   const k=(key,txt)=>'<span><b>'+key+'</b>'+txt+'</span> ';
-  const hint=k('WASD','move / turn aim view')+k('Space','jump, twice to climb, hold to glide')+k('Shift','dash')+k('C','climb down')+k('Hold right','aim')+k('Left click','strike / cancel');
+  const hint=k('WASD','move / turn aim view')+k('Space','surge, hold to glide')+k('Hold right','aim')+k('Left click','strike / cancel');
+  $('keys').style.visibility=auto?.active?'hidden':'';
   if($('keys').innerHTML!==hint)$('keys').innerHTML=hint;
   // where the dragon is, and the quest's next target, pinned to the screen edge when out of view
   const next=level.tasks?.find(t=>!ticked.has(t[1]));
@@ -393,19 +384,19 @@ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockEleme
 addEventListener('blur',()=>setPlaying(false));
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('mousemove',e=>{
-  if(!playing||TOUCH)return;
+  if(!playing||TOUCH||auto?.active)return;
   if(aiming){
     cursor.x=THREE.MathUtils.clamp(cursor.x+e.movementX*sens.aim/1.4,0,W);
     cursor.y=THREE.MathUtils.clamp(cursor.y+e.movementY*sens.aim/1.4,0,H);
     aimMoved+=Math.hypot(e.movementX,e.movementY);
   }else{
     if(dart){lookAround(e.movementX*.0022*sens.look,e.movementY*.002*sens.look);return}
-    S.yaw-=e.movementX*.0022*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+e.movementY*.002*sens.look,-1.35,1.35);
+    M.look();S.yaw-=e.movementX*.0022*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+e.movementY*.002*sens.look,-1.35,1.35);
   }
 });
 addEventListener('wheel',e=>{if(aiming)god.dist=THREE.MathUtils.clamp(god.dist+e.deltaY*.04,25,110)});
 addEventListener('mousedown',e=>{
-  if(!playing||TOUCH||e.target.closest('#start,#dbg,#tasks'))return;
+  if(!playing||TOUCH||auto?.active||e.target.closest('#start,#dbg,#tasks,#auto'))return;
   if(dart)finishEarly();
   if(e.button===0){if(rmb)stopAim();else attack()}
   if(e.button===2){rmb=true;held=0}
@@ -413,13 +404,13 @@ addEventListener('mousedown',e=>{
 addEventListener('mouseup',e=>{if(!TOUCH&&e.button===2){release();rmb=false}});
 addEventListener('keydown',e=>{
   if(e.code==='Escape'){setPlaying(false);return}
-  if(!playing)return;
+  if(e.code==='KeyP')auto?.toggle();
+  if(e.code==='Period')auto?.step();
+  if(!playing||auto?.active)return;
   if(e.code==='Space')e.preventDefault();
   keys[e.code]=true;
   if(e.repeat)return;
   if(e.code==='Space'&&!aiming)jump();
-  if(e.code==='ShiftLeft'||e.code==='ShiftRight')dash();
-  if(e.code==='KeyC')climbDown();
   if(e.code==='KeyR')reset();
 });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -434,13 +425,13 @@ function clearTouch(){pressed.forEach(el=>el.classList.remove('down'));pressed.c
 function place(id,x,y){const s=$(id).style;s.display='block';s.left=x+'px';s.top=y+'px'}
 const inside=(id,x,y)=>{const r=$(id).getBoundingClientRect();return Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2)<r.width/2+8};
 addEventListener('pointerdown',e=>{
-  if(!TOUCH||!playing||e.target.closest('#start,#dbg,#tasks'))return;
+  if(!TOUCH||!playing||e.target.closest('#start,#dbg,#tasks,#auto'))return;
+  if(auto?.active&&e.target.id!=='bPause')return;
   e.preventDefault();
   if(e.target.classList.contains('tb')){press(e.pointerId,e.target);buzz(8)}
   const id=e.target.id,p=toGame(e),f={x:p.x,y:p.y,x0:p.x,y0:p.y,role:'look'};
   if(id==='bDag'){if(rmb)return;finishEarly();f.role='dagger';rmb=true;held=0}
   else if(id==='bJump'){jump();keys.Space=true;f.role='jump'}
-  else if(id==='bDash'){dash();return}
   else if(id==='bAtk'){finishEarly();attack();return}
   else if(id==='bPause'){setPlaying(false);return}
   else if(id==='bCancel')return;
@@ -469,7 +460,7 @@ addEventListener('pointermove',e=>{
       if(pinch)god.dist=THREE.MathUtils.clamp(god.dist*pinch/d,25,110);pinch=d;
     }else if(aiming){god.yaw-=dx*.008;god.tilt=THREE.MathUtils.clamp(god.tilt+dy*.006,.3,1.45)}
     else if(dart)lookAround(dx*.006*sens.look,dy*.005*sens.look);
-    else{S.yaw-=dx*.006*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+dy*.005*sens.look,-1.35,1.35)}
+    else{M.look();S.yaw-=dx*.006*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+dy*.005*sens.look,-1.35,1.35)}
   }
 });
 function lift(e){
@@ -486,9 +477,9 @@ function lift(e){
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 function touchButtons(){
   const tog=(id,c,v)=>$(id).classList.toggle(c,v);
-  const show=(id,v)=>$(id).style.display=TOUCH&&playing&&v?'flex':'none';
-  for(const id of ['bAtk','bDag','bJump','bDash','bCancel','bPause'])show(id,true);
-  $('rest').style.display=TOUCH&&playing&&!aiming&&!dart&&![...fingers.values()].some(q=>q.role==='move')?'flex':'none';
+  const show=(id,v)=>$(id).style.display=TOUCH&&playing&&v&&(!auto?.active||id==='bPause')?'flex':'none';
+  for(const id of ['bAtk','bDag','bJump','bCancel','bPause'])show(id,true);
+  $('rest').style.display=TOUCH&&playing&&!auto?.active&&!aiming&&!dart&&![...fingers.values()].some(q=>q.role==='move')?'flex':'none';
   tog('bCancel','off',!aiming);
   tog('bAtk','ready',!!dart||dragon.nearest(P,REACH).distance<REACH);
   tog('bDag','ready',aiming||!!dart);
@@ -496,7 +487,7 @@ function touchButtons(){
 
 // the level's checklist, ticked off as things happen
 const ticked=new Set();
-function moved_(event){done(event);if(event==='dash')buzz(15)}
+function moved_(event){done(event);if(event==='surge'||event==='jump')buzz(10)}
 function done(event){
   if(!level.tasks||ticked.has(event)||!level.tasks.some(t=>t[1]===event))return;
   ticked.add(event);showTasks();say(level.tasks.find(t=>t[1]===event)[0]+' \u2713',1.2);
@@ -512,6 +503,19 @@ function showTasks(){
 $('tasks').addEventListener('click',e=>{e.stopPropagation();tasksOpen=!tasksOpen;showTasks()});
 if(level.title){$('start').querySelector('h1').textContent=level.title;document.title='Calvestine: '+level.title}
 showTasks();
+
+// a level with a route can play itself
+const FIXED=1/60;
+const auto=level.route?createAutoplay(level.route,{
+  S,P,M,dragon,colliders,V,ray,
+  restart(){reset();ticked.clear();showTasks()},
+  run(){setPlaying(true)},
+  quit(){setPlaying(false)},
+  jump:()=>M.jump(auto.input),
+  blink:(mesh,point,normal)=>launch(arrival(mesh,point,normal)),
+  arrival,launch,cut:()=>finishEarly(),busy:()=>!!dart,
+  state:()=>$('state').textContent,
+}):null;
 
 reset();
 const buzz=ms=>{if(TOUCH&&sens.buzz&&navigator.vibrate&&navigator.userActivation?.hasBeenActive!==false)navigator.vibrate(ms)};
@@ -536,7 +540,7 @@ document.querySelectorAll('.opt').forEach(o=>o.addEventListener('click',e=>{
 }));
 showSens();
 if(TOUCH){
-  $('start').querySelector('table').innerHTML='<tr><td>Hold AIM and drag</td><td>Slow-mo aim, lift to throw</td></tr><tr><td>Drag onto CANCEL</td><td>Abort</td></tr><tr><td>Hold AIM in flight</td><td>Blink to the dagger and aim again (tap: just blink)</td></tr><tr><td>STRIKE</td><td>Attack. In flight: blink and attack</td></tr><tr><td>Left thumb</td><td>Move / run on walls</td></tr><tr><td>Drag open screen</td><td>Look (rotate and tilt while aiming)</td></tr><tr><td>Hold JUMP in the air</td><td>Glide</td></tr><tr><td>DASH</td><td>Short burst, once per jump</td></tr><tr><td>JUMP twice</td><td>By a wall: climb. At a roof edge: climb down</td></tr>';
+  $('start').querySelector('table').innerHTML='<tr><td>Hold AIM and drag</td><td>Slow-mo aim, lift to throw</td></tr><tr><td>Drag onto CANCEL</td><td>Abort</td></tr><tr><td>Hold AIM in flight</td><td>Blink to the dagger and aim again (tap: just blink)</td></tr><tr><td>STRIKE</td><td>Attack. In flight: blink and attack</td></tr><tr><td>Left thumb</td><td>Move / run on walls</td></tr><tr><td>Drag open screen</td><td>Look (rotate and tilt while aiming)</td></tr><tr><td>JUMP</td><td>Surge the way you steer (once more in mid-air). Hold to glide</td></tr><tr><td>Walk into a wall</td><td>Go up it</td></tr>';
   $('go').textContent='Tap to play';
 }
 let last=performance.now();
@@ -545,16 +549,22 @@ function frame(now){
   requestAnimationFrame(frame);
   const real=Math.min(.05,(now-last)/1000);last=now;
   const t0=performance.now();
-  if(playing)step(real*(aiming||dart?SLOW:1),real);
-  updateView(real);touchButtons();
+  if(auto?.active){
+    // fixed time steps, so that a frame number always means the same moment
+    for(let n=playing?auto.due(real):0;n--;){auto.advance();step(FIXED*(dart?SLOW:1),FIXED);updateView(FIXED)}
+  }else{
+    if(playing)step(real*(aiming||dart?SLOW:1),real);
+    updateView(real);
+  }
+  auto?.show();touchButtons();
   const t1=performance.now();
   renderer.render(scene,camera);
   debug.frame(now,sens.debug,t1-t0,performance.now()-t1,aiming||dart?'slow-mo':'normal');
 }
 requestAnimationFrame(frame);
 
-if(location.hash.includes('test'))window.game={get P(){return P},set P(v){P.copy(v);S.ground=S.wall=S.cling=null;S.hang=0;vel.set(0,0,0)},M,ticked,dash,climbDown,V,beast,dragon,hero,camera,colliders,
+if(location.hash.includes('test'))window.game={get P(){return P},set P(v){M.reset(v,S.yaw)},M,ticked,auto,V,beast,dragon,hero,camera,colliders,
   state:()=>({ground:!!S.ground,beast:onBeast(S.ground),cling:!!S.cling,dart:!!dart,aiming,P:P.toArray().map(x=>+x.toFixed(2)),health}),
   render:()=>renderer.render(scene,camera),key:(c,v)=>keys[c]=v,jump,attack,arrival,launch,pickAt,toScreen,wpos,step:(n,dt=1/60)=>{for(let i=0;i<n;i++)step(dt,dt);updateView(dt);renderer.render(scene,camera)},
-  play:()=>setPlaying(true),stop:()=>{playing=false},look:(y,p)=>{S.yaw=y;S.pitch=p}};
+  play:()=>setPlaying(true),frame:n=>{while(n--){auto.advance();step(FIXED*(dart?SLOW:1),FIXED);updateView(FIXED)}renderer.render(scene,camera)},stop:()=>{playing=false},look:(y,p)=>{S.yaw=y;S.pitch=p}};
 }

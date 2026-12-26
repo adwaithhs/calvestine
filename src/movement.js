@@ -1,254 +1,282 @@
-// How the player moves: walking, jumping, dashing, gliding, walls, ledges and slopes. No drawing or input devices
-// here, so the game, the obstacle course and the tests all behave the same.
+// How the player moves: walking over any face of a block (floor, wall, ceiling), surging, gliding. No drawing or
+// input devices here, so the game, the obstacle course and the tests all behave the same.
 //
 // The world is a list of colliders: boxes (userData.half) and the dragon's convex solids (userData.convex).
+// Boxes can be walked on from any side. The dragon can still only be stood on from above, or clung to.
 import * as THREE from 'three';
 import {pushOut} from './dragon.js';
 
 export const R = .75, G = 28;                     // player radius, gravity
-const RUN = 11, JUMP = 12, FALL_MAX = 28;
-const DASH = {speed: 32, time: .18, rest: .45};
+const RUN = 11, JUMP = 12, SURGE = 22, FALL_MAX = 28;
 const GLIDE = {sink: 4, speed: 14, turn: 3};
-const LEDGE = 1.6;                                // how close to a roof's edge you must be to climb down
+const HEAD_ON = -.5;                              // run into a face more squarely than this and you go up it
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
 const worldQ = m => m.getWorldQuaternion(new THREE.Quaternion());
-const isWall = m => !m.userData.convex && !m.userData.noClimb;
+const isBox = m => !!m && !m.userData.convex;
+const turn = (from, to) => new THREE.Quaternion().setFromUnitVectors(from, to);
+const flat = v => V(v.x, 0, v.z);
+const kindOf = n => n.y > .97 ? 'floor' : n.y > .5 ? 'slope' : n.y > -.5 ? 'wall' : 'ceiling';
+const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // on(event) reports what happened, for effects and for the course checklist
-export function createMovement(colliders, {smooth = () => {}, on = () => {}} = {}) {
-  const S = {P: V(), vel: V(), yaw: 0, pitch: .15, ground: null, groundLocal: V(), wall: null, cling: null,
-    hang: 0, kick: 0, gliding: false, dash: null};
-  let noJump = 0, sinceJump = 9, dashRest = 0, airDashed = false, ledge = null;
+export function createMovement(colliders, {on = () => {}} = {}) {
+  const S = {P: V(), vel: V(), up: V(0, 1, 0), face: V(0, 0, 1), yaw: 0, pitch: .15, ground: null, groundLocal: V(),
+    cling: null, hang: 0, gliding: false, surge: 0, spent: false};
+  let latch = null, basisUp = V(0, 1, 0), align = null, settled = null, turned = 'inner';
 
   function reset(at, yaw = 0) {
-    S.P.copy(at); S.vel.set(0, 0, 0); S.yaw = yaw; S.pitch = .15;
-    S.ground = S.wall = S.cling = S.dash = ledge = null; S.hang = S.kick = 0; S.gliding = false;
-    noJump = 0; sinceJump = 9; dashRest = 0; airDashed = false;
+    S.P.copy(at); S.yaw = yaw; S.pitch = .15; S.vel.set(0, 0, 0); S.face.set(Math.sin(yaw), 0, Math.cos(yaw));
+    leave(); S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
+    latch = align = null;
   }
+  function leave() { S.ground = null; settled = null; S.up.copy(UP); basisUp.copy(UP); }
 
-  function getOnWall(mesh, n, local) {
-    S.wall = {mesh, n: n.clone(), local}; S.ground = S.cling = S.dash = null; S.hang = S.kick = 0; S.gliding = false;
-    airDashed = false; S.vel.set(0, 0, 0);
-    const w = n.clone().applyQuaternion(worldQ(mesh)); S.yaw = Math.atan2(-w.x, -w.z); S.pitch = -.1; smooth();
-  }
-
-  // a wall in front of you, close enough to grab
-  function findWall() {
-    const face = V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
-    for (const m of colliders) {
-      if (!isWall(m)) continue;
-      const h = m.userData.half, l = m.worldToLocal(S.P.clone());
-      if (Math.abs(l.y) > h.y) continue;
-      for (const [a, b] of [['x', 'z'], ['z', 'x']]) {
-        const gap = Math.abs(l[a]) - h[a];
-        if (gap < -.05 || gap > R + 2.2 || Math.abs(l[b]) > h[b]) continue;
-        const n = V(); n[a] = Math.sign(l[a]);
-        if (face.dot(n.clone().applyQuaternion(worldQ(m))) > -.4) continue;
-        l[a] = n[a] * (h[a] + R);
-        return {mesh: m, n, local: l};
-      }
+  // closest point of a box, and the way out of it from there
+  function contact(m, point) {
+    const h = m.userData.half;
+    if (point.distanceTo(m.localToWorld(m.userData.center.clone())) > h.length() + R + .5) return;
+    const l = m.worldToLocal(point.clone()), c = l.clone().clamp(h.clone().negate(), h);
+    const n = l.clone().sub(c);
+    let d = n.length();
+    if (d > 1e-5) n.divideScalar(d);
+    else {
+      let best = 1e9, axis = 'y';
+      for (const a of ['x', 'y', 'z']) { const g = h[a] - Math.abs(l[a]); if (g < best) { best = g; axis = a; } }
+      n.set(0, 0, 0)[axis] = Math.sign(l[axis]) || 1; c[axis] = n[axis] * h[axis]; d = -best;
     }
+    return {d, n: n.applyQuaternion(worldQ(m)), at: m.localToWorld(c)};
   }
 
-  // standing near the edge of a roof: the wall below that edge
-  function findLedge() {
-    const m = S.ground;
-    if (!m || !isWall(m) || m.userData.half.y < 1.5) return;
-    const h = m.userData.half, l = m.worldToLocal(S.P.clone());
-    if (l.y < h.y) return;
-    let best = null;
-    for (const a of ['x', 'z']) {
-      const gap = h[a] - Math.abs(l[a]);
-      if (gap < LEDGE && (!best || gap < best.gap)) best = {a, gap, side: Math.sign(l[a]) || 1};
+  // tip everything that belongs to the body over, from one surface onto the next
+  function tip(n) {
+    const q = turn(S.up, n);
+    S.vel.applyQuaternion(q); S.face.applyQuaternion(q); S.up.copy(n);
+  }
+
+  /* ---- steering ---- */
+  // forward and right on the current surface, as seen by the player: on a wall, forward is up
+  function basis() {
+    const wall = S.ground && Math.abs(S.up.y) < .5;
+    const f = wall ? UP.clone() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    const r = wall ? f.clone().cross(S.up).normalize() : f.clone().cross(UP).normalize();
+    if (S.ground) { f.projectOnPlane(S.up).normalize(); r.projectOnPlane(S.up).normalize(); }
+    return {f, r};
+  }
+  // the direction being asked for, with length up to 1. Just after turning onto a new surface, keep going the way
+  // you were going until the keys or the view change.
+  function steer(input) {
+    const mag = Math.min(1, Math.hypot(input.x, input.y));
+    if (latch && (mag < .1 || Math.hypot(input.x - latch.x, input.y - latch.y) > .35)) latch = null;
+    if (latch) return S.face.clone().multiplyScalar(mag);
+    basisUp.copy(S.up);
+    const {f, r} = basis();
+    const d = f.multiplyScalar(input.y).addScaledVector(r, input.x);
+    return mag < .01 ? d.set(0, 0, 0) : d.setLength(mag);
+  }
+  const hold = input => { latch = {x: input.x, y: input.y}; };
+  // the player moved the view. On the flat that steers you; on a wall forward is not set by the view, so a held
+  // key carries on the way you were going
+  function look() { align = null; if (!(S.ground && Math.abs(S.up.y) < .5)) latch = null; }
+
+  /* ---- getting onto and off surfaces ---- */
+  // the face you are properly on has changed (not just rounding an edge): report it and help the camera
+  function settle(mesh, n) {
+    const local = n.clone().applyQuaternion(worldQ(mesh).invert());
+    if (Math.max(Math.abs(local.x), Math.abs(local.y), Math.abs(local.z)) < .999) return;
+    const kind = kindOf(n), was = settled;
+    if (was && was.n.dot(n) > .9) { settled = {kind, n: n.clone()}; return; }
+    settled = {kind, n: n.clone()};
+    if (kind === 'ceiling') on('ceiling');
+    if (was) {
+      const walked = was.kind === 'floor' || was.kind === 'slope', onFeet = kind === 'floor' || kind === 'slope';
+      if (walked && kind === 'wall') on(turned === 'inner' ? 'climb' : 'roofToWall');
+      if (was.kind === 'wall' && onFeet && turned === 'outer') on('wallToRoof');
+      if (was.kind === 'wall' && kind === 'wall') on('adjacentWall');
     }
-    if (!best) return;
-    const n = V(); n[best.a] = best.side;
-    const local = l.clone(); local[best.a] = best.side * (h[best.a] + R); local.y = h.y - 1.2;
-    return {mesh: m, n, local};
+    const facing = Math.atan2(S.face.x, S.face.z), away = Math.abs(angle(S.yaw, facing)) > 1.6;
+    if (kind === 'wall') align = {yaw: Math.atan2(-n.x, -n.z), pitch: S.face.y < -.5 ? .6 : -.1, t: .7};
+    else if (kind === 'ceiling') align = {yaw: flat(S.face).lengthSq() > .1 ? facing : S.yaw, pitch: -.45, t: .7};
+    else if (was?.kind === 'wall' || was?.kind === 'ceiling') align = {yaw: away ? facing : S.yaw, pitch: .15, t: .7};
   }
 
-  function climbDown(at = findLedge()) {
-    if (!at || S.wall) return false;
-    getOnWall(at.mesh, at.n, at.local.clone()); noJump = .2; on('roofToWall');
-    return true;
+  // arrive on a box from the air: keep heading the way you were flying, bent onto the surface
+  function attach(mesh, n, input = {x: 0, y: 0}) {
+    const flight = flat(S.vel), speed = Math.min(RUN, flight.length());
+    const ahead = flight.lengthSq() > .5 ? flight.normalize() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    if (n.y > -.9) ahead.applyQuaternion(turn(UP, n));
+    S.ground = mesh; S.up.copy(n); S.face.copy(ahead).projectOnPlane(n).normalize();
+    S.vel.copy(S.face).multiplyScalar(speed);
+    S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
+    settled = null; turned = 'inner';
+    if (n.y < .9) hold(input);
+    basisUp.copy(n);
+    settle(mesh, n);
   }
 
-  function jump() {
-    const twice = sinceJump < .4; sinceJump = 0;
-    if (noJump > 0) return;
-    if (twice && !S.wall) {
-      const w = findWall();
-      if (w) { getOnWall(w.mesh, w.n, w.local); noJump = .4; on('climb'); return; }
-      if (ledge && climbDown(ledge)) return;                 // two taps at a roof's edge climb down
+  // one button: leap, with a burst the way you steer. Once from a surface, once more in the air.
+  function jump(input = {x: 0, y: 0}) {
+    const dir = flat(steer(input));
+    if (S.cling) { S.cling = null; S.vel.set(0, JUMP, 0).addScaledVector(dir, SURGE); }
+    else if (S.ground || S.hang > 0) {
+      const n = S.ground ? S.up.clone() : UP.clone();
+      if (n.y > .5) S.vel.copy(dir).multiplyScalar(SURGE).setY(JUMP);
+      else if (n.y > -.5) {                        // off a wall: away from it and up
+        S.vel.copy(n).multiplyScalar(10).addScaledVector(dir, SURGE * .4); S.vel.y += JUMP;
+      } else S.vel.copy(n).multiplyScalar(6).addScaledVector(dir, SURGE);
+      on('jump');
+    } else {
+      if (S.spent) return;
+      S.spent = true;
+      if (dir.lengthSq() > .01) { S.vel.x = dir.x * SURGE; S.vel.z = dir.z * SURGE; S.vel.y = Math.max(S.vel.y, 7); }
+      else S.vel.y = JUMP;
+      on('surge');
     }
-    ledge = findLedge();
-    if (S.wall) {
-      S.vel.copy(S.wall.n).applyQuaternion(worldQ(S.wall.mesh)).multiplyScalar(10); S.vel.y = JUMP; S.kick = .4; S.wall = null;
-      S.yaw = Math.atan2(S.vel.x, S.vel.z); smooth(); on('jump');
-    } else if (S.cling) S.cling = null;
-    else if (S.ground || S.hang > 0) { S.vel.y = JUMP; S.ground = null; S.hang = 0; on('jump'); }
+    leave(); latch = align = null; S.hang = 0; S.surge = .35; S.gliding = false;
+    if (flat(S.vel).lengthSq() > 1) S.face.copy(flat(S.vel).normalize());
   }
 
-  const heading = input => {
-    const f = V(Math.sin(S.yaw), 0, Math.cos(S.yaw)), d = f.clone().multiplyScalar(input.y).addScaledVector(V(-f.z, 0, f.x), input.x);
-    return d.lengthSq() > 1 ? d.normalize() : d;
-  };
-
-  // a short burst in the direction you steer, or face; once per time in the air
-  function dash(input = {x: 0, y: 0}) {
-    if (S.dash || S.wall || S.cling || dashRest > 0 || !S.ground && airDashed) return;
-    const dir = heading(input);
-    if (dir.lengthSq() < .01) dir.set(Math.sin(S.yaw), 0, Math.cos(S.yaw));
-    airDashed = !S.ground; S.dash = {dir: dir.normalize(), t: DASH.time};
-    S.hang = 0; S.gliding = false; on('dash');
-  }
-
-  // push out of everything; returns what you stand on and any wall you ran into
-  function collide() {
-    let ground = null, hit = null;
-    for (let it = 0; it < 2; it++) for (const m of colliders) {
-      const h = m.userData.half;
-      if (S.P.distanceTo(m.localToWorld(m.userData.center.clone())) > h.length() + R) continue;
-      const l = m.worldToLocal(S.P.clone());
-      let n;
-      if (m.userData.convex) {
-        n = pushOut(m, l, R); if (!n) continue;
-      } else {
-        const c = l.clone().clamp(h.clone().negate(), h);
-        n = l.clone().sub(c); const dist = n.length();
-        if (dist >= R) continue;
-        if (dist > 1e-5) { n.divideScalar(dist); l.copy(c).addScaledVector(n, R); }
-        else {
-          let best = 1e9, axis = 'y';
-          for (const a of ['x', 'y', 'z']) { const d = h[a] - Math.abs(l[a]); if (d < best) { best = d; axis = a; } }
-          n = V(); n[axis] = Math.sign(l[axis]) || 1; l[axis] = n[axis] * (h[axis] + R);
-        }
-        if (Math.abs(n.y) < .3 && isWall(m)) hit = {mesh: m, n: Math.abs(n.x) > Math.abs(n.z) ? V(Math.sign(n.x), 0, 0) : V(0, 0, Math.sign(n.z))};
-      }
-      n.applyQuaternion(worldQ(m));
-      const out = m.localToWorld(l);
-      if (n.y > .6) {       // footing: lift straight up, so that standing on a slope does not creep down it
-        S.P.y += out.distanceTo(S.P) / n.y; S.vel.y = Math.max(S.vel.y, 0); ground = m;
-      } else {
-        S.P.copy(out); const into = S.vel.dot(n); if (into < 0) S.vel.addScaledVector(n, -into);
-      }
-    }
-    return {ground, hit};
-  }
-
-  // the wall whose face you would be against at a point, with that face pointing the given way
-  function faceAt(point, normal, except) {
-    for (const m of colliders) {
-      if (m === except || !isWall(m)) continue;
-      const h = m.userData.half, l = m.worldToLocal(point.clone()), n = normal.clone().applyQuaternion(worldQ(m).invert()).round();
-      const a = n.x ? 'x' : 'z', b = n.x ? 'z' : 'x';
-      const gap = l[a] * n[a] - h[a];
-      if (gap > R + .15 || gap < -.3 || Math.abs(l[b]) > h[b] || Math.abs(l.y) > h.y) continue;
-      l[a] = n[a] * (h[a] + R);
-      return {mesh: m, n, local: l};
-    }
-  }
-
-  function wallRun(dt, input) {
-    const {mesh, n, local: l} = S.wall, h = mesh.userData.half;
-    // controls are relative to the wall: W up, S down, A left, D right
-    const right = V(n.z, 0, -n.x), move = right.clone().multiplyScalar(input.x).add(V(0, input.y, 0));
-    if (move.lengthSq() > 1) move.normalize();
-    move.multiplyScalar(RUN);
-    l.addScaledVector(move, dt);
-    S.vel.copy(move).applyQuaternion(worldQ(mesh));
-    const side = n.x ? 'z' : 'x', along = Math.sign(right[side] * input.x);
-
-    if (along) {
-      const q = worldQ(mesh), going = right.clone().multiplyScalar(Math.sign(input.x)).applyQuaternion(q), out = n.clone().applyQuaternion(q);
-      const here = mesh.localToWorld(l.clone());
-      // a wall standing across the way: turn onto it
-      const across = faceAt(here, going.clone().negate(), mesh);
-      if (across) { getOnWall(across.mesh, across.n, across.local); on('adjacentWall'); return; }
-      if (l[side] * along > h[side]) {
-        // another wall carries on flush with this one; otherwise go round the corner
-        const next = faceAt(here, out, mesh);
-        if (next) { getOnWall(next.mesh, next.n, next.local); return; }
-        const turned = V(); turned[side] = along;
-        const corner = l.clone(); corner[side] = along * (h[side] + R);
-        const depth = n.x ? 'x' : 'z'; corner[depth] = n[depth] * (h[depth] - .3);
-        getOnWall(mesh, turned, corner); on('adjacentWall'); return;
-      }
-    }
-    l[side] = THREE.MathUtils.clamp(l[side], -h[side], h[side]);        // never slip off the edge
-    if (l.y > h.y - .2) {
-      l.addScaledVector(n, -(R + .5)); l.y = h.y + R; S.ground = mesh; S.groundLocal.copy(l); S.wall = null; S.vel.set(0, 0, 0);
-      smooth(); on('wallToRoof');
-    } else if (l.y < -h.y + R) { l.y = -h.y + R; if (input.y < 0) S.wall = null; }
-    S.P.copy(mesh.localToWorld(l.clone()));
-  }
-
+  /* ---- moving ---- */
   // call carry() first, then move(). input: x (right) and y (forward) from -1 to 1, and whether jump is held
-  function carry(dt, real = dt) {
-    noJump = Math.max(0, noJump - real); sinceJump += real; dashRest = Math.max(0, dashRest - dt);
-    const carried = S.wall || S.cling;
-    if (carried) S.P.copy(carried.mesh.localToWorld(carried.local.clone()));
-    else if (S.ground) S.P.add(S.ground.localToWorld(S.groundLocal.clone()).sub(S.P));
+  function carry(dt) {
+    if (S.cling) S.P.copy(S.cling.mesh.localToWorld(S.cling.local.clone()));
+    else if (S.ground && !isBox(S.ground)) S.P.add(S.ground.localToWorld(S.groundLocal.clone()).sub(S.P));
+  }
+
+  // walking on a box, whichever way up
+  function walk(dt, input) {
+    const want = steer(input).multiplyScalar(RUN);
+    S.vel.lerp(want, 1 - Math.exp(-14 * dt));
+    if (S.vel.lengthSq() > 1) S.face.copy(S.vel).normalize();
+    const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .12));
+    for (let i = 0; i < steps; i++) {
+      S.P.addScaledVector(S.vel, dt / steps);
+      // something in the way: run up it, or slide along it
+      for (const m of colliders) {
+        if (!isBox(m)) continue;
+        const c = contact(m, S.P);
+        if (!c || c.d > R - .002 || c.n.dot(S.up) > .9) continue;
+        S.P.copy(c.at).addScaledVector(c.n, R);
+        const into = S.vel.dot(c.n), speed = S.vel.length();
+        if (speed > .5 && into < HEAD_ON * speed) { turned = 'inner'; tip(c.n); S.ground = m; }
+        else if (into < 0) S.vel.addScaledVector(c.n, -into);
+      }
+      // stay on: the nearest surface that carries on from this one, which also takes you round outer edges
+      let best = null;
+      for (const m of colliders) {
+        if (!isBox(m)) continue;
+        const c = contact(m, S.P);
+        if (!c || c.d > R + .35) continue;
+        const score = c.n.dot(S.up) - (c.d - R) * .5;
+        if (c.n.dot(S.up) > .3 && (!best || score > best.score)) best = {m, c, score};
+      }
+      if (!best) { leave(); latch = null; return; }
+      S.P.copy(best.c.at).addScaledVector(best.c.n, R);
+      if (best.c.n.dot(S.up) < .99999) { turned = 'outer'; tip(best.c.n); }
+      S.ground = best.m;
+    }
+    const ontoWall = Math.abs(S.up.y) < .5 && Math.abs(basisUp.y) >= .5;
+    if (!latch && Math.hypot(input.x, input.y) > .1 && (ontoWall || S.up.angleTo(basisUp) > .5)) hold(input);
+    settle(S.ground, S.up);
+    if (settled?.kind === 'slope' && S.vel.lengthSq() > 4) on('slope');
+    S.spent = false;
+  }
+
+  // in the air, or riding the dragon
+  function fly(dt, input) {
+    const riding = !!S.ground, dir = flat(steer(input));
+    S.gliding = !riding && S.hang <= 0 && input.jump && (S.gliding || S.vel.y < 0);
+    if (S.gliding) {
+      // you keep going the way you steer, or face, and sink slowly
+      const want = dir.lengthSq() > .01 ? dir : flat(S.face).normalize(), a = 1 - Math.exp(-GLIDE.turn * dt);
+      S.vel.x += (want.x * GLIDE.speed - S.vel.x) * a; S.vel.z += (want.z * GLIDE.speed - S.vel.z) * a;
+      S.vel.y += (Math.max(S.vel.y - G * dt, -GLIDE.sink) - S.vel.y) * Math.min(1, dt * 12);
+      on('glide');
+    } else {
+      // a surge keeps its speed for a moment, and only slowly gives it up
+      const rate = riding ? 14 : S.surge > 0 ? .5 : flat(S.vel).length() > RUN + 1 ? 2 : 7, a = 1 - Math.exp(-rate * dt);
+      S.vel.x += (dir.x * RUN - S.vel.x) * a; S.vel.z += (dir.z * RUN - S.vel.z) * a;
+      if (S.hang > 0) { S.hang -= dt; S.vel.y = 0; } else S.vel.y = Math.max(S.vel.y - G * dt, -FALL_MAX);
+    }
+    if (flat(S.vel).lengthSq() > 2) S.face.copy(flat(S.vel).normalize());
+
+    const sticky = S.gliding || S.surge > 0 || input.jump;
+    const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .35));
+    let ride = null;
+    for (let i = 0; i < steps; i++) {
+      S.P.addScaledVector(S.vel, dt / steps);
+      for (const m of colliders) {
+        if (isBox(m)) {
+          const c = contact(m, S.P);
+          if (!c || c.d >= R) continue;
+          S.P.copy(c.at).addScaledVector(c.n, R);
+          const into = S.vel.dot(c.n);
+          // the ground always catches you; other faces do if you are surging or gliding into them
+          if (into <= .5 && (c.n.y > .5 || sticky && into < -1)) {
+            if (S.gliding && c.n.y < .5) on('glideToWall');
+            attach(m, c.n, input); return;
+          }
+          if (into < 0) S.vel.addScaledVector(c.n, -into);
+        } else {
+          const n = hitDragon(m); if (!n) continue;
+          if (n.y > .6) ride = m;
+          else if (S.gliding) { S.cling = {mesh: m, local: m.worldToLocal(S.P.clone())}; S.vel.set(0, 0, 0); S.spent = false; return; }
+        }
+      }
+    }
+    S.ground = ride;
+    if (ride) { S.groundLocal.copy(ride.worldToLocal(S.P.clone())); S.spent = false; S.gliding = false; }
+  }
+
+  function hitDragon(m) {
+    const h = m.userData.half;
+    if (S.P.distanceTo(m.localToWorld(m.userData.center.clone())) > h.length() + R) return;
+    const l = m.worldToLocal(S.P.clone()), n = pushOut(m, l, R);
+    if (!n) return;
+    n.applyQuaternion(worldQ(m));
+    const out = m.localToWorld(l);
+    if (n.y > .6) { S.P.y += out.distanceTo(S.P) / n.y; S.vel.y = Math.max(S.vel.y, 0); }
+    else { S.P.copy(out); const into = S.vel.dot(n); if (into < 0) S.vel.addScaledVector(n, -into); }
+    return n;
+  }
+
+  // push out of everything, for a place you were put rather than moved to
+  function collide() {
+    for (const m of colliders) {
+      if (!isBox(m)) { hitDragon(m); continue; }
+      const c = contact(m, S.P);
+      if (c && c.d < R) S.P.copy(c.at).addScaledVector(c.n, R);
+    }
   }
 
   function move(dt, input) {
-    S.kick = Math.max(0, S.kick - dt);
-    if (S.wall) { wallRun(dt, input); return; }
-    if (S.cling) { S.vel.set(0, 0, 0); airDashed = false; return; }
-
-    const was = S.ground, steer = heading(input);
-    S.gliding = !S.ground && !S.dash && S.hang <= 0 && input.jump && (S.gliding || S.vel.y < 0);
-    if (S.dash) {
-      S.vel.copy(S.dash.dir).multiplyScalar(DASH.speed);
-      if ((S.dash.t -= dt) <= 0) { S.dash = null; dashRest = DASH.rest; S.vel.multiplyScalar(RUN / DASH.speed); }
-    } else if (S.gliding) {
-      // you keep going the way you steer, or face, and sink slowly
-      const want = steer.lengthSq() > .01 ? steer : V(Math.sin(S.yaw), 0, Math.cos(S.yaw)), a = 1 - Math.exp(-GLIDE.turn * dt);
-      S.vel.x += (want.x * GLIDE.speed - S.vel.x) * a; S.vel.z += (want.z * GLIDE.speed - S.vel.z) * a;
-      S.vel.y = Math.max(S.vel.y - G * dt, -GLIDE.sink);
-      on('glide');
-    } else {
-      const want = steer.multiplyScalar(RUN), a = 1 - Math.exp(-(S.ground ? 14 : S.kick > 0 ? .5 : 7) * dt);
-      S.vel.x += (want.x - S.vel.x) * a; S.vel.z += (want.z - S.vel.z) * a;
-      if (S.hang > 0) { S.hang -= dt; S.vel.y = 0; } else S.vel.y = Math.max(S.vel.y - G * dt, -FALL_MAX);
+    S.surge = Math.max(0, S.surge - dt);
+    if (align) {
+      const a = 1 - Math.exp(-6 * dt);
+      S.yaw += angle(S.yaw, align.yaw) * a; S.pitch += (align.pitch - S.pitch) * a;
+      if ((align.t -= dt) <= 0) align = null;
     }
-
-    const n = Math.max(1, Math.ceil(S.vel.length() * dt / .35));
-    let ground = null;
-    for (let i = 0; i < n; i++) {
-      S.P.addScaledVector(S.vel, dt / n);
-      const c = collide();
-      ground = c.ground || ground;
-      // gliding into a wall grabs it
-      if (S.gliding && c.hit) {
-        const l = c.hit.mesh.worldToLocal(S.P.clone()), h = c.hit.mesh.userData.half;
-        if (Math.abs(l.y) < h.y) {
-          l[c.hit.n.x ? 'x' : 'z'] = (c.hit.n.x || c.hit.n.z) * ((c.hit.n.x ? h.x : h.z) + R);
-          getOnWall(c.hit.mesh, c.hit.n, l); noJump = .2; on('glideToWall'); return;
-        }
-      }
-    }
-    // walking down a slope: stay on it instead of skipping off
-    if (!ground && was && !S.dash && S.vel.y <= 0) {
-      const before = S.P.clone();
-      S.P.y -= .35;
-      ground = collide().ground;
-      if (!ground) S.P.copy(before);
-    }
-    S.ground = ground;
-    if (ground) { S.groundLocal.copy(ground.worldToLocal(S.P.clone())); airDashed = false; S.gliding = false; }
+    if (S.cling) { S.vel.set(0, 0, 0); S.spent = false; }
+    else if (isBox(S.ground)) walk(dt, input);
+    else fly(dt, input);
     S.P.x = THREE.MathUtils.clamp(S.P.x, -150, 150); S.P.z = THREE.MathUtils.clamp(S.P.z, -150, 150);
   }
 
   // after a blink: in the air, or on whatever was targeted
   function land(a) {
-    S.vel.set(0, 0, 0); S.ground = S.wall = S.cling = S.dash = null; S.hang = S.kick = 0; S.gliding = false; airDashed = false;
-    if (a.type === 'LAND' || a.type === 'RIDE') { S.ground = a.mesh; S.groundLocal.copy(a.local); }
-    else if (a.type === 'WALL') getOnWall(a.mesh, a.normal, a.local.clone());
-    else if (a.type === 'CLING') S.cling = {mesh: a.mesh, local: a.local.clone()};
-    else S.hang = 1;
+    S.vel.set(0, 0, 0); leave(); latch = null; S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
+    S.face.set(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    if (a.type === 'RIDE') { S.ground = a.mesh; S.groundLocal.copy(a.local); }
+    else if (a.type === 'CLING' && !isBox(a.mesh)) S.cling = {mesh: a.mesh, local: a.local.clone()};
+    else if (a.type === 'AIR') S.hang = 1;
+    else {
+      const c = contact(a.mesh, S.P);
+      S.P.copy(c.at).addScaledVector(c.n, R);
+      attach(a.mesh, c.n);
+      if (c.n.y < .5) align = {yaw: flat(c.n).lengthSq() > .1 ? Math.atan2(-c.n.x, -c.n.z) : S.yaw, pitch: c.n.y < -.5 ? -.45 : -.1, t: .5};
+    }
   }
 
-  return {S, reset, carry, move, jump, dash, climbDown, findWall, findLedge, getOnWall, collide, land};
+  return {S, reset, carry, move, jump, look, collide, land};
 }
