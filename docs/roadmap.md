@@ -22,7 +22,7 @@ The wraith reads as too simple beside the dragon, and it moves stiffly. Agree th
 - [ ] Decide what detail to add (simple geometric shapes)
 - [ ] Cloak that sways, trails and settles as you move and land
 - [ ] Daggers that lag behind and catch up; fuller strike motion
-- [ ] Blink: vanishing and arriving effects
+- [ ] Blink: vanishing and arriving effects (later: chains and blood imploding and exploding)
 
 ## Later
 

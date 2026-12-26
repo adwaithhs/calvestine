@@ -59,6 +59,8 @@ html.turned{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
 html:not(.touch) .touchonly{display:none}
 #about{font-size:12px;opacity:.75} #about a{color:#7df;display:inline-block;padding:4px}
+#update{font-weight:700;text-decoration:underline;cursor:pointer}
+#about a#update[hidden]{display:none}
 .touch #about{font-size:11px}
 #dbg{position:fixed;right:8px;top:8px;display:none;padding:5px 8px;border-radius:6px;background:#000a;font:11px/1.35 ui-monospace,monospace;white-space:pre;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
 .touch #dbg{right:auto;left:calc(12px + var(--sl,env(safe-area-inset-left)));top:90px;font-size:10px}
@@ -93,8 +95,19 @@ html:not(.touch) .touchonly{display:none}
 <div class="opt"><button class="wide" data-t="debug"></button><button class="wide" id="restart">Restart</button></div>
 </div></div>
 <p><b id="go">Click to play</b></p>
-<p id="about">Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>
+<p id="about">Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a><br>Version <span id="ver">%VERSION%</span> <a id="update" hidden>New version: tap to update</a></p>
 </div></div>
+<script>
+// Ask the server, past every cache, whether a newer build is out; on start and on coming back to the tab.
+function checkVersion(){
+  if(!location.protocol.startsWith('http'))return;
+  fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{
+    v=v.trim();if(!/^[0-9a-f]{7}$/.test(v)||v===document.getElementById('ver').textContent)return;
+    const a=document.getElementById('update');a.href='?v='+v;a.hidden=false;
+  }).catch(()=>{});
+}
+checkVersion();document.addEventListener('visibilitychange',()=>document.hidden||checkVersion());
+</script>
 <script type="module">/*GAME*/</script>
 </body>
 </html>
