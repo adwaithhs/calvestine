@@ -52,7 +52,7 @@ It flaps when climbing and mostly glides when sinking (`animate` in `src/dragon.
 2. `pickAt` turns the pointer position into a target. Range is `RANGE` (110).
 3. `arrival` decides where you end up: `LAND`, `WALL`, `RIDE` or `CLING`. A hit within 3.5 units below the top of a wall puts you on the roof.
 4. `release` throws only if the pointer has moved, so an accidental press does nothing.
-5. `launch` starts the flight. `clearLift` raises the arc to clear buildings. Flight lasts 0.7 to 2 s.
+5. `launch` starts the flight. The path is a parabola under the game's gravity (`src/flight.js`); `clearLift` raises it to clear buildings. Flight lasts 0.7 to 2 s, as before.
 6. `arrive` places the player. `finishEarly` (available after 0.2 s) blinks to the dagger's current position instead.
 
 ### Combat

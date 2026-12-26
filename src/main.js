@@ -3,6 +3,7 @@ import {load} from './load.js';
 import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
+import {arcPoint,flightTime,naturalFlight} from './flight.js';
 import {createShards} from './motion.js';
 import dragonGLB from '../assets/models/dragon.glb';
 import wraithGLB from '../assets/models/wraith.glb';
@@ -185,12 +186,9 @@ function pickAt(x,y){
 }
 const targetPos=a=>a.mesh.localToWorld(a.local.clone());
 const usable=a=>a&&a.type!=='FAR';
-function arcPoint(a,b,u,lift){
-  return a.clone().lerp(b,u).add(V(0,Math.sin(u*Math.PI)*lift,0));
-}
 const probe=V(),mid=V();
 function clearLift(a,b){
-  let lift=Math.min(a.distanceTo(b)*.15,10);
+  let lift=naturalFlight(a.distanceTo(b),G).lift;
   // the arc runs straight as seen from above, so anything far from that line cannot be in the way
   const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz||1,near=[];
   for(const m of colliders){
@@ -198,7 +196,7 @@ function clearLift(a,b){
     const t=THREE.MathUtils.clamp(((c.x-a.x)*dx+(c.z-a.z)*dz)/len,0,1);
     if((a.x+dx*t-c.x)**2+(a.z+dz*t-c.z)**2<r*r)near.push({m,h,c:c.clone(),r2:r*r,inv:m.matrixWorld.clone().invert()});
   }
-  const blocked=()=>{for(let i=2;i<=17;i++){const u=i/20,p=probe.lerpVectors(a,b,u);p.y+=Math.sin(u*Math.PI)*lift;
+  const blocked=()=>{for(let i=2;i<=17;i++){const u=i/20,p=probe.lerpVectors(a,b,u);p.y+=4*u*(1-u)*lift;
     for(const s of near){if(p.distanceToSquared(s.c)>s.r2)continue;const l=mid.copy(p).applyMatrix4(s.inv).sub(s.m.userData.center),h=s.h;
       if(Math.abs(l.x)<h.x+.8&&Math.abs(l.y)<h.y+.8&&Math.abs(l.z)<h.z+.8)return true}}
     return false};
@@ -208,7 +206,8 @@ function clearLift(a,b){
 function launch(a){
   if(!usable(a)){say(a?'Out of range':'No target there',1);return}
   const from=P.clone().add(V(0,.5,0)),to=targetPos(a);
-  dart={a,t:0,from,lift:clearLift(from,to),dur:Math.min(2,.7+from.distanceTo(to)/90)};
+  const lift=clearLift(from,to);
+  dart={a,t:0,from,lift,dur:flightTime(lift,naturalFlight(from.distanceTo(to),G).time,G)};
   dlook={yaw:0,pitch:0};
   smooth();shards.burst(P,false);
 }
