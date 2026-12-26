@@ -80,7 +80,7 @@ export function* route(bot) {
   yield* until(() => S.up.y < -.99 && P.z < -27, 0, 1); yield* wait(1);
   say('Drop'); yield* surge(0, 0); yield* until(onFloor, 0, 0);
 
-  say('Glide into the tall wall'); yield* walkTo(2, 40, 10); yield* walkTo(16, 40); yield* face(Math.PI / 2);
+  say('Glide into the tall wall'); yield* walkTo(-12, -30); yield* walkTo(-8, -10); yield* walkTo(-8, 30); yield* walkTo(2, 40); yield* walkTo(16, 40); yield* face(Math.PI / 2);
   yield* surge(0, 1, true); yield* until(() => S.ground && !onFloor(), 0, 1, true, 4); yield* wait(.3);
   yield* until(() => P.y > 8, 0, 1); yield* wait(.5);
   say('Push off'); yield* surge(0, 0); yield* until(onFloor, 0, 0);

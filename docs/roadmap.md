@@ -22,6 +22,7 @@ Decided: the wraith has no legs to speak of, the cloak is the body. Walking into
 - [x] Autoplay round the course, with pause, single frame and frame number
 - [x] Cloak hugs walls and slopes: upper body upright, the rest trailing along the surface and round corners
 - [x] Edges with too little beyond them to lie on (thin slopes and slabs) are walked off
+- [x] Corners walk like a quarter-circle ramp; the cloak follows the surface's angle without touching it
 - [ ] Owner: try the controls and say what feels wrong
 - [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide
 - [ ] Blink and attack animation

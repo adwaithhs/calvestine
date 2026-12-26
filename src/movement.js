@@ -10,7 +10,7 @@ export const R = .75, G = 28;                     // player radius, gravity
 const RUN = 11, JUMP = 12, SURGE = 22, FALL_MAX = 28;
 const GLIDE = {sink: 4, speed: 14, turn: 3};
 const LIE = 1.8;                                  // a face shorter than this, along the way you go, is no place to lie on
-const HEAD_ON = -.5;                              // run into a face more squarely than this and you go up it
+export const FILLET = 2.2;                        // inner corners are walked as if a quarter circle of this radius joined them
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -49,6 +49,34 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       n.set(0, 0, 0)[axis] = Math.sign(l[axis]) || 1; c[axis] = n[axis] * h[axis]; d = -best;
     }
     return {d, n: n.applyQuaternion(worldQ(m)), at: m.localToWorld(c)};
+  }
+
+  // All the boxes as one surface: how far a point is from it, and which way is out. Where two faces meet at an
+  // angle inwards, the surface runs round a quarter circle instead, so a sharp corner is walked like a curved ramp.
+  function field(point) {
+    const near = [];
+    for (const m of colliders) {
+      if (!isBox(m)) continue;
+      const c = contact(m, point);
+      if (c && c.d < FILLET + R) near.push({d: c.d, n: c.n, mesh: m});
+    }
+    if (!near.length) return;
+    near.sort((a, b) => a.d - b.d);
+    // in a narrow gap, two curves would run into each other: keep them to what fits
+    let radius = FILLET;
+    for (const a of near) for (const b of near) {
+      if (a.n.dot(b.n) < -.9) radius = Math.min(radius, Math.max(R, (a.d + b.d) / 2));
+    }
+    const out = {d: near[0].d, n: near[0].n.clone(), mesh: near[0].mesh};
+    for (let i = 1; i < near.length; i++) {
+      const c = near[i], along = out.n.dot(c.n);
+      const r = radius * Math.sqrt(Math.max(0, 1 - along * along));   // nothing for faces that are level with each other
+      const u = r - out.d, v = r - c.d;
+      if (u <= 0 || v <= 0) continue;
+      const len = Math.hypot(u, v);
+      out.d = r - len; out.n.multiplyScalar(u).addScaledVector(c.n, v).normalize();
+    }
+    return out;
   }
 
   // tip everything that belongs to the body over, from one surface onto the next
@@ -166,32 +194,18 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .12));
     for (let i = 0; i < steps; i++) {
       S.P.addScaledVector(S.vel, dt / steps);
-      // something in the way: run up it, or slide along it
-      for (const m of colliders) {
-        if (!isBox(m)) continue;
-        const c = contact(m, S.P);
-        if (!c || c.d > R - .002 || c.n.dot(S.up) > .9) continue;
-        S.P.copy(c.at).addScaledVector(c.n, R);
-        const into = S.vel.dot(c.n), speed = S.vel.length();
-        if (speed > .5 && into < HEAD_ON * speed) { turned = 'inner'; tip(c.n); S.ground = m; }
-        else if (into < 0) S.vel.addScaledVector(c.n, -into);
+      // stay on the surface, going round whatever corners it has
+      for (let pass = 0; pass < 3; pass++) {
+        const f = field(S.P);
+        if (!f || f.d > R + .35 || f.n.dot(S.up) < .3) { leave(); latch = null; return; }
+        if (f.n.dot(S.up) < .99999) {
+          const inward = f.n.dot(S.vel) < 0;
+          if (!inward && f.n.dot(S.up) < .999 && tooNarrow(f.mesh)) { dropped = {mesh: f.mesh, t: .3}; leave(); latch = null; return; }
+          turned = inward ? 'inner' : 'outer'; tip(f.n);
+        }
+        S.P.addScaledVector(f.n, THREE.MathUtils.clamp(R - f.d, -.15, .15));
+        S.ground = f.mesh;
       }
-      // stay on: the nearest surface that carries on from this one, which also takes you round outer edges
-      let best = null;
-      for (const m of colliders) {
-        if (!isBox(m)) continue;
-        const c = contact(m, S.P);
-        if (!c || c.d > R + .35) continue;
-        const score = c.n.dot(S.up) - (c.d - R) * .5;
-        if (c.n.dot(S.up) > .3 && (!best || score > best.score)) best = {m, c, score};
-      }
-      if (!best) { leave(); latch = null; return; }
-      if (best.c.n.dot(S.up) < .999 && tooNarrow(best.m)) {
-        dropped = {mesh: best.m, t: .3}; leave(); latch = null; return;
-      }
-      S.P.copy(best.c.at).addScaledVector(best.c.n, R);
-      if (best.c.n.dot(S.up) < .99999) { turned = 'outer'; tip(best.c.n); }
-      S.ground = best.m;
     }
     const ontoWall = Math.abs(S.up.y) < .5 && Math.abs(basisUp.y) >= .5;
     if (!latch && Math.hypot(input.x, input.y) > .1 && (ontoWall || S.up.angleTo(basisUp) > .5)) hold(input);
@@ -305,17 +319,16 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     }
   }
 
-  // the surface nearest a point, preferring one that faces like `like`: the cloak lies along these
-  function surface(point, like) {
-    let best = null;
-    for (const m of colliders) {
-      if (!isBox(m)) continue;
-      const c = contact(m, point);
-      if (!c) continue;
-      const score = Math.abs(c.d) + (1 - c.n.dot(like)) * .25;
-      if (!best || score < best.score) best = {at: c.at, n: c.n, score};
+  // the surface under a point, curved corners and all: the cloak follows this
+  function surface(point) {
+    const at = point.clone();
+    let f;
+    for (let pass = 0; pass < 4; pass++) {
+      f = field(at);
+      if (!f || Math.abs(f.d) > 2) return null;
+      at.addScaledVector(f.n, -f.d);
     }
-    return best && best.score < 1.5 ? best : null;
+    return {at, n: f.n};
   }
 
   return {S, reset, carry, move, jump, look, collide, land, surface};

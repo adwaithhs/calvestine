@@ -50,6 +50,8 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 
 On a slope or wall the cloak lies along the surface (`createCrawl` in `src/motion.js`). Going over an edge, if the face beyond is shorter than `LIE` and is not a level top, you fall instead.
 
+Movement treats every inner corner as a quarter circle of radius `FILLET` (less in a narrow gap), so a sharp corner and a curved ramp walk the same. The cloak keeps a clear space (`HOVER`) from the surface.
+
 On a wall, W is up and A/D sideways. A key held while turning onto a new surface keeps you going the same way until the keys change (or, on the flat, the view is moved).
 
 Positions on moving things are stored in the object's local space, so they follow the dragon's limbs.

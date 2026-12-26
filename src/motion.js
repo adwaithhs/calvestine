@@ -108,6 +108,7 @@ export function createShards(scene) {
 // corners after the body does, and swings round when you turn back.
 const LINKS = 9, LINK = .25;          // world units
 const CURVE = .45, STRETCH = 1.6;     // radius of the turn and how much the trailing part draws out, in model units
+export const HOVER = .3;              // the clear space kept between the surface and the cloak, in world units
 
 export function createCrawl(cloak, floor) {
   const chain = Array.from({length: LINKS}, () => ({p: V(), n: V()}));
@@ -156,7 +157,7 @@ export function createCrawl(cloak, floor) {
       step.subVectors(link.p, before.p);
       if (step.lengthSq() < 1e-6) step.copy(heading).negate();
       link.p.copy(before.p).addScaledVector(step.setLength(LINK), 1);
-      const s = under(link.p, before.n);
+      const s = under(link.p);
       if (s) { link.p.copy(s.at); link.n.copy(s.n); } else link.n.copy(before.n);
     }
     fresh = false;
@@ -168,7 +169,7 @@ export function createCrawl(cloak, floor) {
     cloak.getWorldQuaternion(inverse).invert();
     unit = cloak.getWorldScale(scale).x;
     chain.forEach((link, i) => {
-      cloak.worldToLocal(local[i].p.copy(link.p));
+      cloak.worldToLocal(local[i].p.copy(link.p).addScaledVector(link.n, HOVER));
       local[i].n.copy(link.n).applyQuaternion(inverse);
     });
   }

@@ -1,6 +1,6 @@
 // The player: the wraith model, its floating daggers, and the dagger it throws.
 import * as THREE from 'three';
-import {createCloth, createLag, createCrawl} from './motion.js';
+import {createCloth, createLag, createCrawl, HOVER} from './motion.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // A dagger is built from dozens of little solids, each rune stroke included: draw them as one mesh per material.
@@ -97,7 +97,7 @@ export function createWraith(gltf) {
   // surface: {on: 0..1, foot, up, heading, under} while standing on something that the cloak should hug
   function update(real, {velocity, attack, throwing, surface = {on: 0}}) {
     crawl.update(real, surface);
-    inner.position.y = height - crawl.dip * inner.scale.y * crawl.amount;
+    inner.position.y = height + HOVER - crawl.dip * inner.scale.y * crawl.amount;
     if (crawl.amount > .001) crawl.place();
     // velocity as the body sees it
     local.copy(velocity).applyQuaternion(group.getWorldQuaternion(turn).invert());

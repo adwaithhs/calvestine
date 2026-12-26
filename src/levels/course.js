@@ -1,5 +1,17 @@
 // The obstacle course: one station for each kind of movement, all simple blocks. The dragon hovers in one place.
+import * as THREE from 'three';
+import {FILLET} from '../movement.js';
 import {route} from './course-route.js';
+
+// the quarter circle, for looking at only: movement rounds every inner corner this way by itself
+function curve(width, x, face) {
+  const shape = new THREE.Shape().moveTo(0, 0).lineTo(-FILLET, 0).absarc(-FILLET, FILLET, FILLET, -Math.PI / 2, 0).lineTo(0, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, {depth: width, bevelEnabled: false, curveSegments: 16});
+  geo.rotateY(-Math.PI / 2).translate(width / 2, 0, 0);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: 0xaa9284, flatShading: true}));
+  mesh.position.set(x, 0, face);
+  return mesh;
+}
 
 const STONE = 0x8c7b87, SAND = 0xaa9284, DARK = 0x756c80, PALE = 0xb4a08e;
 
@@ -22,6 +34,10 @@ export default {
     // 5. a landing pad, and a wall to glide into
     block(9, 2, 9, 36, 8, STONE);
     block(2, 22, 16, 30, 40, DARK);
+    // two walls to compare: one meets the ground at a right angle, the other by a quarter circle. They walk the same.
+    block(8, 9, 2, 12, -63, STONE);
+    block(8, 9, 2, -12, -63, STONE);
+    scene.add(curve(8, -12, -64));
     // 6. slopes: gentle, steep and very steep
     [[.35, 20, SAND], [.65, 29, STONE], [1.1, 38, DARK]].forEach(([angle, x, colour]) => {
       box(7, 1, 18, colour, scene, x, Math.sin(angle) * 9, -36).rotation.x = -angle;
