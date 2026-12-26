@@ -1,0 +1,11 @@
+<script>
+// Ask the server, past every cache, whether a newer build is out; on start and on coming back to the tab.
+function checkVersion(){
+  if(!location.protocol.startsWith('http'))return;
+  fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{
+    v=v.trim();if(!/^[0-9a-f]{7}$/.test(v)||v===document.getElementById('ver').textContent)return;
+    const a=document.getElementById('update');a.href='?v='+v;a.hidden=false;
+  }).catch(()=>{});
+}
+checkVersion();document.addEventListener('visibilitychange',()=>document.hidden||checkVersion());
+</script>

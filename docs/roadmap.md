@@ -9,6 +9,8 @@
 - [x] Scene colours chosen around the dragon
 - [x] Thrown dagger is easy to follow
 
+- [x] Menu page, and a view page for each character
+
 ## Next: the dragon fights back
 
 - [ ] Player health, and a way to lose
@@ -30,3 +32,5 @@ The wraith reads as too simple beside the dragon, and it moves stiffly. Agree th
 - [ ] Decide on the setting (castle spires?)
 - [ ] Wall running on the dragon (if wanted)
 - [ ] Sound
+
+The animations are good enough for now; revisit them later.

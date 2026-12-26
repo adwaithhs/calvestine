@@ -9,3 +9,5 @@
 - Edit `src/`, then `npm run build`. `dist/` is committed. Pushing `main` publishes to GitHub Pages.
 - The owner may push changes too: pull before editing.
 - Show visual changes to the owner in chat (screenshots or video) before pushing them.
+- Work modularly: anything that belongs to one character is built and shown on its view page (`src/view/`), not through the game. The game imports the same module.
+- The front page only links to pages; it loads no scene.

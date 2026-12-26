@@ -35,15 +35,15 @@ export function createWarnings(body, head) {
   const embers = Array.from({length: 14}, () => new THREE.Mesh(shard, glowing(0xff7a20)));
   breath.add(core, shell, ...embers);
 
-  // ---- charge: a faceted shell assembles around the dragon, then bursts outward and throws off whoever is on it
+  // ---- charged burst: a faceted shell assembles around the dragon, then bursts outward and throws off whoever is on it
   const all = new THREE.Box3();
   body.traverse(o => {
     let n = o; while (n && !n.name.startsWith('wing')) n = n.parent;          // wings stick out of the shell
     if (o.isMesh && !n) all.expandByObject(o);
   });
   all.applyMatrix4(toBody);
-  const charge = new THREE.Group(), half = all.getSize(new THREE.Vector3()).multiplyScalar(.62);
-  charge.position.copy(all.getCenter(new THREE.Vector3()));
+  const burstShell = new THREE.Group(), half = all.getSize(new THREE.Vector3()).multiplyScalar(.62);
+  burstShell.position.copy(all.getCenter(new THREE.Vector3()));
   const ball = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = ball.attributes.position;
   const panels = Array.from({length: p.count / 3}, (_, i) => {
     const corners = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, i * 3 + k).multiply(half));
@@ -53,15 +53,15 @@ export function createWarnings(body, head) {
     const rim = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({color: 0xffe6b0, transparent: true, depthWrite: false}));
     panel.material.side = THREE.DoubleSide;
     panel.add(rim);
-    charge.add(panel);
+    burstShell.add(panel);
     return {panel, rim, centre, order: (i * .618) % 1};
   });
-  body.add(charge);
+  body.add(burstShell);
 
   const out = new THREE.Vector3();
   return function update(warning) {
     breath.visible = warning?.kind === 'breath';
-    charge.visible = warning?.kind === 'charge';
+    burstShell.visible = warning?.kind === 'burst';
     if (!warning) return;
     const t = warning.t;
     if (breath.visible) {
@@ -79,13 +79,13 @@ export function createWarnings(body, head) {
         e.scale.setScalar(reach * .22 * Math.sin(p * Math.PI));
       });
     } else {
-      const burst = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
-      const flicker = t > .65 && !burst ? .5 + .5 * Math.sin(t * 170) : 0;
+      const release = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
+      const flicker = t > .65 && !release ? .5 + .5 * Math.sin(t * 170) : 0;
       for (const {panel, rim, centre, order} of panels) {
         const arrive = THREE.MathUtils.smoothstep(t, order * .5, order * .5 + .2);
-        panel.position.copy(centre).multiplyScalar(1 + .5 * (1 - arrive) + .9 * burst);
-        panel.material.opacity = arrive * (.07 + .16 * flicker + .4 * (burst > 0)) * (1 - burst);
-        rim.material.opacity = arrive * (.55 + .45 * flicker) * (1 - burst);
+        panel.position.copy(centre).multiplyScalar(1 + .5 * (1 - arrive) + .9 * release);
+        panel.material.opacity = arrive * (.07 + .16 * flicker + .4 * (release > 0)) * (1 - release);
+        rim.material.opacity = arrive * (.55 + .45 * flicker) * (1 - release);
       }
     }
   };

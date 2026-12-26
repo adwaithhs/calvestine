@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {load} from './load.js';
+import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
 import {createShards} from './motion.js';
@@ -8,8 +9,6 @@ import wraithGLB from '../assets/models/wraith.glb';
 import {createDragon,pushOut} from './dragon.js';
 import {createWraith} from './hero.js';
 
-const loader=new GLTFLoader();
-const load=bytes=>loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 const [dragonModel,wraithModel]=await Promise.all([load(dragonGLB),load(wraithGLB)]);
 
 let W,H,turned=false;
@@ -30,21 +29,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(W,H);
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
-// Dusk: warm haze at the horizon, indigo overhead, stone in muted mauve and sand. Nothing green or saturated,
-// so the dragon (and the wraith's crimson) stand out against all of it.
-const HORIZON=0xc9958a,MID=0x77618a,ZENITH=0x2c3158;
-scene.background=new THREE.Color(HORIZON);
-scene.fog=new THREE.Fog(HORIZON,90,300);
-const sky=new THREE.Mesh(new THREE.SphereGeometry(400,24,16),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
-{const p=sky.geometry.attributes.position,a=new THREE.Color(HORIZON),b=new THREE.Color(MID),z=new THREE.Color(ZENITH),col=[];
-  for(let i=0;i<p.count;i++){const h=Math.max(0,p.getY(i)/400),c=h<.25?a.clone().lerp(b,h/.25):b.clone().lerp(z,Math.min(1,(h-.25)/.5));col.push(c.r,c.g,c.b)}
-  sky.geometry.setAttribute('color',new THREE.Float32BufferAttribute(col,3))}
-sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
+const sky=addAtmosphere(scene);
 const camera=new THREE.PerspectiveCamera(70,W/H,.1,500);
 addEventListener('resize',()=>{measure();camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H)});
-scene.add(new THREE.HemisphereLight(0xd8d2f4,0x523c46,2.5));
-const sun=new THREE.DirectionalLight(0xffcb98,2.6);sun.position.set(60,55,25);scene.add(sun);
-const fill=new THREE.DirectionalLight(0x9a92e8,.9);fill.position.set(-30,20,-40);scene.add(fill);
 
 const colliders=[];
 function box(w,h,d,color,parent,x,y,z,solid=true){

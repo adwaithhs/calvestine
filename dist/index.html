@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calvestine</title>
+<style>
+html,body{margin:0;min-height:100%;background:#2c3158;background:linear-gradient(#2c3158,#77618a 60%,#c9958a) fixed;font:15px system-ui,sans-serif;color:#fff;text-align:center}
+main{max-width:340px;margin:auto;padding:40px 16px}
+h1{letter-spacing:3px;margin:0 0 24px}
+nav a{display:block;margin:10px 0;padding:12px;border:1px solid #fff6;border-radius:10px;background:#0005;color:#fff;text-decoration:none;font-weight:700}
+nav a.play{background:#8e1c24}
+h2{font-size:12px;letter-spacing:2px;opacity:.75;margin:28px 0 4px}
+p{font-size:12px;opacity:.85} p a{color:#cff}
+#update{font-weight:700} #update[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Calvestine</h1>
+<nav>
+<a class="play" href="game.html">Play the game</a>
+<h2>VIEW PAGES</h2>
+<a href="dragon.html">Dragon</a>
+<a href="wraith.html">Wraith</a>
+<h2>EARLIER MODEL DEMOS</h2>
+<a href="dragon-demo.html">Dragon flight demo</a>
+<a href="wraith-demo.html">Wraith model demo</a>
+</nav>
+<p>Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>
+<p>Version <span id="ver">6edb000</span> <a id="update" hidden>New version: tap to update</a></p>
+</main>
+<script>
+// Ask the server, past every cache, whether a newer build is out; on start and on coming back to the tab.
+function checkVersion(){
+  if(!location.protocol.startsWith('http'))return;
+  fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{
+    v=v.trim();if(!/^[0-9a-f]{7}$/.test(v)||v===document.getElementById('ver').textContent)return;
+    const a=document.getElementById('update');a.href='?v='+v;a.hidden=false;
+  }).catch(()=>{});
+}
+checkVersion();document.addEventListener('visibilitychange',()=>document.hidden||checkVersion());
+</script>
+
+</body>
+</html>

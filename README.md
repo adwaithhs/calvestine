@@ -7,9 +7,9 @@ A movement and controls prototype: a cloak-and-dagger assassin who teleports to 
 ## Run it
 
 - **Online:** https://adwaithhs.github.io/calvestine/
-- **Desktop:** open `dist/calvestine.html` in a browser. It works offline.
-- **Phone:** run `npm run serve`, then open `http://<computer-ip>:8000/calvestine.html` on a phone on the same Wi-Fi.
-- **Preview the touch layout on desktop:** add `#touch` to the URL and reload.
+- **Desktop:** open `dist/index.html` in a browser. The game and view pages work offline; the two earlier demos load Three.js from the internet.
+- **Phone:** run `npm run serve`, then open `http://<computer-ip>:8000/` on a phone on the same Wi-Fi.
+- **Preview the touch layout on desktop:** add `#touch` to the game page URL and reload.
 
 ## Build
 
@@ -27,12 +27,16 @@ To rebuild the models after changing a viewer in `assets/viewers/`:
 
 | Folder | Holds |
 |---|---|
-| `src/` | Game code: `main.js` (loop, movement, blink, input), `dragon.js`, `hero.js`, `template.html` |
+| `src/` | Code. `dragon.js` + `warnings.js` and `hero.js` + `motion.js` are the two characters; `main.js` is the game; `view/` holds the view pages; `pages/` the HTML |
 | `assets/models/` | The dragon and wraith as `.glb` (they open in Blender) |
 | `assets/viewers/` | The model viewers the `.glb` files are exported from |
 | `scripts/` | Build and model export |
-| `dist/` | The built game |
+| `dist/` | The built pages: menu, game, view pages |
 | `docs/` | [game design](docs/game-design.md), [roadmap](docs/roadmap.md), [demo controls and logic](docs/demo.md), [assets and licences](docs/assets.md) |
+
+## Working on one part
+
+Build anything that belongs to one character (effects, animation) in its own module and try it on its view page. The game imports the same module.
 
 ## Third-party
 

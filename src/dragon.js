@@ -69,7 +69,7 @@ export function createDragon(gltf) {
     pose();
   }
 
-  // ---- warnings: a charge is being built up. kind is 'breath' or 'charge', t runs from 0 to 1.
+  // ---- warnings: a charge is being built up. kind is 'breath' or 'burst', t runs from 0 to 1.
   let warning = null;
   const posed = [], euler = new THREE.Euler();
   function bend(name, x, z = 0) {
