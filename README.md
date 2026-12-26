@@ -2,7 +2,7 @@
 
 > **AI disclosure:** this project was made with the help of AI (Claude, by Anthropic), including code, 3D models and documentation.
 
-A movement and controls prototype: a cloak-and-dagger assassin who teleports to thrown daggers, over a city of cuboid buildings with a flying dragon. The goal is to destroy its 4 glowing weak points. The beast does not fight back yet.
+A movement and controls prototype: a cloak-and-dagger assassin who teleports to thrown daggers, over a city of cuboid buildings with a flying dragon. The goal is to slay the dragon before it completes its objective. In this prototype it does not fight back yet.
 
 ## Run it
 
@@ -32,7 +32,7 @@ To rebuild the models after changing a viewer in `assets/viewers/`:
 | `assets/viewers/` | The model viewers the `.glb` files are exported from |
 | `scripts/` | Build and model export |
 | `dist/` | The built game |
-| `docs/` | [Controls, rules and logic](docs/design.md), third-party licences |
+| `docs/` | [game design](docs/game-design.md), [roadmap](docs/roadmap.md), [demo controls and logic](docs/demo.md), [assets and licences](docs/assets.md) |
 
 ## Third-party
 

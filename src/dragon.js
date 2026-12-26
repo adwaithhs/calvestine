@@ -47,20 +47,30 @@ export function createDragon(gltf) {
     mixer.update(dt);
   }
 
-  // Bounds, in a bone's own space, of the solids it carries.
-  function bounds(name) {
-    const bone = gltf.scene.getObjectByName(name), box = new THREE.Box3();
+  const spot = V(), nearPoint = V(), local = V();
+  // The point of the dragon's hide closest to a world position.
+  function nearest(at) {
+    const hit = {distance: Infinity, point: V(), part: null};
     for (const m of parts) {
-      let o = m; const local = new THREE.Matrix4();
-      while (o && o !== bone) { o.updateMatrix(); local.premultiply(o.matrix); o = o.parent; }
-      if (o !== bone || (m !== bone && m.parent !== bone)) continue;
-      m.geometry.computeBoundingBox();
-      box.union(m.geometry.boundingBox.clone().applyMatrix4(local));
+      const {convex, center, half} = m.userData;
+      if (m.localToWorld(spot.copy(center)).distanceTo(at) - half.length() > hit.distance) continue;
+      m.worldToLocal(local.copy(at));
+      for (const t of convex.tris) {
+        const d = t.closestPointToPoint(local, nearPoint).distanceTo(local);
+        if (d < hit.distance) { hit.distance = d; hit.part = m; hit.point.copy(nearPoint); }
+      }
     }
-    return {bone, box};
+    hit.part.localToWorld(hit.point);
+    return hit;
   }
 
-  return {group, parts, animate, bounds};
+  const lit = new Map();
+  function flash(part) { lit.set(part, {t: .15, was: lit.get(part)?.was ?? part.material.emissive.getHex()}); part.material.emissive.set(0xbb8866); }
+  function fade(dt) {
+    for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); lit.delete(part); }
+  }
+
+  return {group, parts, animate, nearest, flash, fade};
 }
 
 const tmp = V(), best = V();

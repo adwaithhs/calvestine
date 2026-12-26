@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111827;font:14px syst
 canvas{display:block}
 .hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #000}
 #state{top:14px;left:50%;transform:translateX(-50%);padding:6px 18px;border-radius:20px;font-weight:700;letter-spacing:1px;background:#000a;white-space:nowrap}
-#count{left:16px;top:16px;font-size:16px}
+#count{left:16px;top:16px;font-size:12px;font-weight:700;letter-spacing:1px}
 #keys{left:50%;bottom:16px;transform:translateX(-50%);background:#000a;padding:8px 16px;border-radius:8px;white-space:nowrap}
 #keys b{background:#fff;color:#111;border-radius:4px;padding:1px 7px;margin:0 4px 0 12px;text-shadow:none}
 #cross{left:50%;top:50%;width:6px;height:6px;margin:-4px;border:1px solid #fff;border-radius:50%}
@@ -35,7 +35,8 @@ table{margin:12px auto}
 .tb.down{transform:scale(.9);background:#fff4}
 #rest{position:fixed;display:none;width:96px;height:96px;border-radius:50%;border:2px dashed #fff6;pointer-events:none;left:calc(48px + var(--sl,env(safe-area-inset-left)));bottom:40px;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fffa}
 .lefty #rest{left:auto;right:calc(48px + var(--sr,env(safe-area-inset-right)))}
-#count b{font-size:20px;margin-right:4px;color:#ff5566}
+#count i{display:block;width:170px;height:10px;margin-top:4px;background:#0008;border:1px solid #fff8} #count b{display:block;height:100%;background:#e8485a}
+.touch #count i{width:110px}
 .cols{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap}
 .opt button.wide{width:auto;padding:0 10px;font-size:14px}
 #start>div{margin:auto;padding:6px}
@@ -51,7 +52,7 @@ html.turned{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 .touch,.touch body{touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 .touch #keys{display:none!important}
 .touch #state{font-size:12px;top:8px;padding:4px 12px}
-.touch #count{left:calc(12px + var(--sl,env(safe-area-inset-left)));top:12px;font-size:13px}
+.touch #count{left:calc(12px + var(--sl,env(safe-area-inset-left)));top:12px;font-size:10px}
 .touch #msg{top:40px;font-size:15px}
 .touch #cursor{width:42px;height:42px;margin:-23px}
 .touch #start{font-size:13px;overflow:auto} .touch h1{margin:4px} .touch td{padding:1px 8px}

@@ -1,6 +1,6 @@
-# Controls, rules and logic
+# The current demo: controls and logic
 
-> This describes the current demo. **Nothing in the demo is a design decision.** In particular the weak points are a temporary stand-in: the game will have the player attack the dragon directly.
+> How the build works today. **Nothing in the demo is a design decision.** Decisions are in [game-design.md](game-design.md).
 
 ## Controls
 
@@ -37,7 +37,7 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 |---|---|---|
 | On ground / riding beast | `ground`, `groundLocal` | Follows the surface it stands on |
 | On wall | `wall` | W/S up and down, A/D sideways, relative to the wall |
-| Clinging | `cling` | Held in place (underside, beast, after a strike) |
+| Clinging | `cling` | Held in place (underside, dragon) |
 | Floating | `hang` | No gravity for 1 s after a blink into open air |
 | Falling / jumping | `vel` | Normal gravity |
 
@@ -49,14 +49,14 @@ It flaps when climbing and mostly glides when sinking (`animate` in `src/dragon.
 
 ### Blink
 1. `startAim` opens the god's-eye camera (`godPose`) after a 0.15 s hold.
-2. `pickAt` turns the pointer position into a target. A weak point counts only if the pointer is on its diamond. Range is `RANGE` (110).
+2. `pickAt` turns the pointer position into a target. Range is `RANGE` (110).
 3. `arrival` decides where you end up: `LAND`, `WALL`, `RIDE` or `CLING`. A hit within 3.5 units below the top of a wall puts you on the roof.
 4. `release` throws only if the pointer has moved, so an accidental press does nothing.
 5. `launch` starts the flight. `clearLift` raises the arc to clear buildings. Flight lasts 0.7 to 2 s.
 6. `arrive` places the player. `finishEarly` (available after 0.2 s) blinks to the dagger's current position instead.
 
 ### Combat
-Each weak point has 3 hit points. Arriving on one strikes it once; `attack` strikes any within 4.5 units.
+The dragon has `HEALTH` points. A blink never strikes by itself; `attack` takes one point when the player is within `REACH` of the dragon's hide (`dragon.nearest`).
 
 ### Collision
 The player is a sphere (radius `R`). City blocks are oriented boxes; each dragon part is a convex solid tested against its own faces (`collide`, `pushOut`).
@@ -92,5 +92,5 @@ On the dragon you can stand on anything that faces up, except the wings: a blink
 
 ## Possible next steps
 
-Give the beast attacks (shaking you off, swiping rooftops), then revisit blink limits.
+See [roadmap.md](roadmap.md).
 

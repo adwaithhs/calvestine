@@ -27,13 +27,21 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(W,H);
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x5b6b8c);
-scene.fog=new THREE.Fog(0x5b6b8c,80,260);
+// Dusk: warm haze at the horizon, indigo overhead, stone in muted mauve and sand. Nothing green or saturated,
+// so the dragon (and the wraith's crimson) stand out against all of it.
+const HORIZON=0xc9958a,MID=0x77618a,ZENITH=0x2c3158;
+scene.background=new THREE.Color(HORIZON);
+scene.fog=new THREE.Fog(HORIZON,90,300);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(400,24,16),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
+{const p=sky.geometry.attributes.position,a=new THREE.Color(HORIZON),b=new THREE.Color(MID),z=new THREE.Color(ZENITH),col=[];
+  for(let i=0;i<p.count;i++){const h=Math.max(0,p.getY(i)/400),c=h<.25?a.clone().lerp(b,h/.25):b.clone().lerp(z,Math.min(1,(h-.25)/.5));col.push(c.r,c.g,c.b)}
+  sky.geometry.setAttribute('color',new THREE.Float32BufferAttribute(col,3))}
+sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
 const camera=new THREE.PerspectiveCamera(70,W/H,.1,500);
 addEventListener('resize',()=>{measure();camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H)});
-scene.add(new THREE.HemisphereLight(0xcfe0ff,0x4a3a44,2.6));
-const sun=new THREE.DirectionalLight(0xffe2b8,2.4);sun.position.set(40,80,20);scene.add(sun);
-const fill=new THREE.DirectionalLight(0x9fb4ff,.8);fill.position.set(-30,20,-40);scene.add(fill);
+scene.add(new THREE.HemisphereLight(0xd8d2f4,0x523c46,2.5));
+const sun=new THREE.DirectionalLight(0xffcb98,2.6);sun.position.set(60,55,25);scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9a92e8,.9);fill.position.set(-30,20,-40);scene.add(fill);
 
 const colliders=[];
 function box(w,h,d,color,parent,x,y,z,solid=true){
@@ -45,9 +53,9 @@ function box(w,h,d,color,parent,x,y,z,solid=true){
 }
 
 /* city */
-box(320,2,320,0x2b2f3a,scene,0,-1,0);
+box(320,2,320,0x3b2f3d,scene,0,-1,0);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-const shades=[0x7d8496,0x8b7f78,0x6f7f86,0x98907f];
+const shades=[0x8c7b87,0xaa9284,0x756c80,0xb4a08e];
 for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
   const start=(i===0&&j===0);
   if(!start&&rnd()<.18)continue;
@@ -59,17 +67,6 @@ for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
 const dragon=createDragon(dragonModel);
 const beast=dragon.group;scene.add(beast);
 colliders.push(...dragon.parts);
-const weak=[];
-function weakPoint(bone,x,y,z){
-  const m=new THREE.Mesh(new THREE.OctahedronGeometry(1.1),new THREE.MeshBasicMaterial({color:0xff4455}));
-  m.position.set(x,y,z);bone.add(m);m.userData.hp=3;weak.push(m);
-}
-{ // head, end of the tail, one on each wing: each sits just above the solid it belongs to
-  for(const [name,at] of [['head',b=>[0,b.max.y+.8,(b.min.z+b.max.z)/2-.6]],['tail4',b=>[0,b.max.y+.9,b.min.z+1]],
-      ['wingfore_L',b=>[(b.min.x+b.max.x)/2,b.max.y+.9,(b.min.z+b.max.z)/2+1]],['wingfore_R',b=>[(b.min.x+b.max.x)/2,b.max.y+.9,(b.min.z+b.max.z)/2+1]]]){
-    const {bone,box}=dragon.bounds(name);weakPoint(bone,...at(box));
-  }
-}
 
 /* assassin */
 const hero=new THREE.Group();scene.add(hero);
@@ -93,6 +90,8 @@ function trail(a,b){
   l.userData.t=.6;scene.add(l);trails.push(l);
 }
 
+const HEALTH=30,REACH=2.2; // strikes needed to slay the dragon; how far from its hide a strike lands
+let health;
 const R=.75,G=28,RANGE=110,SLOW=.25;
 let dlook={yaw:0,pitch:0};
 let P,vel,ground,groundLocal,wall,cling,hang,kick,yaw,pitch,atkT,beastT=0,playing=false,won,elapsed,note='',noteT=0;
@@ -100,7 +99,7 @@ const sens={look:1.8,aim:1.4,size:1,lefty:false,buzz:true};
 try{Object.assign(sens,JSON.parse(localStorage.getItem('blinkSens')))}catch(e){}
 let lastJump=-9,noJump=0,aimMoved=0,rmb,held,aiming,god,cursor,target,dart,blend,flash;
 const keys={};
-const COLORS={LAND:0x66ffaa,WALL:0xffd34d,RIDE:0x6bc8ff,CLING:0x6bc8ff,STRIKE:0xff5566,AIR:0xffffff};
+const COLORS={LAND:0x66ffaa,WALL:0xffd34d,RIDE:0x6bc8ff,CLING:0x6bc8ff,AIR:0xffffff};
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const say=(s,t=1.6)=>{note=s;noteT=t};
 const wpos=w=>w.getWorldPosition(V());
@@ -110,7 +109,7 @@ const onBeast=m=>!!m&&!!beast.getObjectById(m.id);
 function reset(){
   P=V(0,17,0);vel=V();ground=wall=cling=null;groundLocal=V();hang=kick=atkT=elapsed=beastT=flash=0;yaw=0;pitch=.15;
   rmb=aiming=won=false;lastJump=-9;noJump=0;aimMoved=0;held=0;target=dart=blend=null;cursor={x:W/2,y:H/2};god={yaw:0,tilt:1,dist:55};
-  weak.forEach(w=>{w.userData.hp=3;w.visible=true;w.scale.setScalar(1)});
+  health=HEALTH;
   moveBeast(0);say('');
 }
 function moveBeast(dt){
@@ -174,14 +173,6 @@ function arrival(mesh,point,normal){
 }
 const toScreen=p=>{const s=p.clone().project(camera);return {x:(s.x+1)/2*W,y:(1-s.y)/2*H,front:s.z<1}};
 function pickAt(x,y){
-  let best=1e9,w=null;
-  for(const q of weak){if(!q.visible)continue;const s=toScreen(wpos(q)),d=Math.hypot(s.x-x,s.y-y);
-    const size=1.2*q.scale.x*H/(2*Math.tan(camera.fov*Math.PI/360)*camera.position.distanceTo(wpos(q)));
-    if(s.front&&d<size&&d<best&&wpos(q).distanceTo(P)<RANGE){best=d;w=q}}
-  if(w){
-    const off=P.clone().sub(wpos(w)).setY(0).normalize().multiplyScalar(2.3);
-    return {type:'STRIKE',weak:w,mesh:w.parent,local:w.parent.worldToLocal(wpos(w).add(off))};
-  }
   ray.setFromCamera({x:x/W*2-1,y:1-y/H*2},camera);ray.far=300;
   const hit=ray.intersectObjects(colliders,false)[0];
   if(!hit)return null;
@@ -227,24 +218,20 @@ function arrive(){
   if(a.type==='LAND'||a.type==='RIDE'){ground=a.mesh;groundLocal.copy(a.local)}
   else if(a.type==='WALL')getOnWall(a.mesh,a.normal,a.local.clone());
   else if(a.type==='CLING')cling={mesh:a.mesh,local:a.local.clone()};
-  else if(a.type==='STRIKE'){
-    cling={mesh:a.mesh,local:a.local.clone()};
-    const d=a.weak.getWorldPosition(V()).sub(P);yaw=Math.atan2(d.x,d.z);
-    hurt(a.weak);
-  }else hang=1;
+  else hang=1;
 }
-function hurt(w){
-  if(!w.visible)return;
-  atkT=.3;buzz(40);w.userData.hp--;w.scale.setScalar(.5+.17*Math.max(0,w.userData.hp));trail(P,wpos(w));
-  if(w.userData.hp<=0){w.visible=false;say('Weak point destroyed!')}else say('Hit! '+w.userData.hp+' more',1);
-  if(weak.every(q=>!q.visible)){won=true;say('The beast is slain!',3);
-    setTimeout(()=>{if(!won)return;$('result').textContent='You slew the beast in '+elapsed.toFixed(0)+' seconds.';
-      $('go').textContent=(TOUCH?'Tap':'Click')+' to play again';setPlaying(false);document.exitPointerLock?.()},1500)}
-}
+// Nothing strikes by itself: a blink only takes you there.
 function attack(){
   if(atkT>0)return;atkT=.3;
-  for(const w of weak)if(w.visible&&wpos(w).distanceTo(P)<4.5){atkT=0;hurt(w);return}
+  const hit=dragon.nearest(P);
+  if(won||hit.distance>REACH)return;
+  health--;buzz(40);dragon.flash(hit.part);spark(hit.point);
+  if(health<=0){won=true;say('The dragon is slain!',3);
+    setTimeout(()=>{if(!won)return;$('result').textContent='You slew the dragon in '+elapsed.toFixed(0)+' seconds.';
+      $('go').textContent=(TOUCH?'Tap':'Click')+' to play again';setPlaying(false);document.exitPointerLock?.()},1500)}
 }
+const sparks=Array.from({length:10},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.18),new THREE.MeshBasicMaterial({color:0xffe0a0}));m.visible=false;scene.add(m);return {m,v:V(),life:0}});
+function spark(at){for(const s of sparks){s.life=.35;s.m.visible=true;s.m.position.copy(at);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(6+Math.random()*6)}}
 
 /* ---- god's-eye aim ---- */
 function godPose(){
@@ -345,7 +332,7 @@ function step(dt,real){
 
 /* ---- drawing ---- */
 const $=id=>document.getElementById(id);
-const wpTags=weak.map(()=>{const d=document.createElement('div');d.className='hud wp';document.body.insertBefore(d,$('start'));return d});
+const tag3d=document.createElement('div');tag3d.className='hud wp';document.body.insertBefore(tag3d,$('start')); // points to the dragon
 function placeCamera(real){
   let pos,q,fov=70;
   if(aiming){
@@ -386,6 +373,7 @@ function updateView(real){
   body.position.y=ground?Math.sin(elapsed*2.6)*.04+.04:0;
   wraith.update(real,{speed:vel.length(),attack:atkT,throwing:!!dart});
   placeCamera(real);
+  sky.position.copy(camera.position);
 
   // what would happen if you let go right now
   target=aiming?pickAt(cursor.x,cursor.y):null;
@@ -404,7 +392,8 @@ function updateView(real){
   if(under){drop.position.copy(under.point).y+=.06;dropLine.geometry.setFromPoints([P.clone(),under.point])}
   for(let i=trails.length;i--;){const l=trails[i];l.userData.t-=real;l.material.opacity=Math.max(0,l.userData.t/.6);
     if(l.userData.t<=0){scene.remove(l);l.geometry.dispose();l.material.dispose();trails.splice(i,1)}}
-  weak.forEach(w=>w.rotation.y+=real*2);
+  dragon.fade(real);
+  for(const s of sparks){s.life-=real;s.m.visible=s.life>0;if(s.life>0){s.m.position.addScaledVector(s.v,real);s.m.scale.setScalar(s.life/.35)}}
   hud(real,shown,color);
 }
 function hud(real,shown,color){
@@ -413,12 +402,12 @@ function hud(real,shown,color){
   $('state').textContent=state;$('state').style.color=c;
   $('slow').style.display=aiming||dart?'block':'none';
   flash=Math.max(0,flash-real*1.8);$('flash').style.opacity=flash;
-  const pips=weak.map(w=>'<b style="opacity:'+(w.visible?.35+.65*w.userData.hp/3:.15)+'">'+(w.visible?'\u25c6':'\u25c7')+'</b>').join('');
-  if($('count').dataset.v!==pips){$('count').dataset.v=pips;$('count').innerHTML=pips}
+  const left=Math.ceil(health/HEALTH*100)+'%';
+  if($('count').dataset.v!==left){$('count').dataset.v=left;$('count').innerHTML='DRAGON<i><b style="width:'+left+'"></b></i>'}
   $('cross').style.display='none';
   const cur=$('cursor');cur.style.display=aiming?'block':'none';
   cur.style.left=cursor.x+'px';cur.style.top=cursor.y+'px';cur.style.borderColor=hex(color);
-  const tag=$('tag'),names={LAND:'LAND HERE',WALL:'GRAB WALL',RIDE:'LAND ON BEAST',CLING:'CLING',STRIKE:'STRIKE',AIR:'INTO OPEN AIR',FAR:'TOO FAR'};
+  const tag=$('tag'),names={LAND:'LAND HERE',WALL:'GRAB WALL',RIDE:'LAND ON BEAST',CLING:'CLING',AIR:'INTO OPEN AIR',FAR:'TOO FAR'};
   tag.style.display=playing&&aiming?'block':'none';
   tag.style.left=cursor.x+22+'px';tag.style.top=cursor.y+8+'px';tag.style.color=hex(color);
   tag.textContent=shown?names[shown.type]+(usable(shown)?'  '+Math.round(P.distanceTo(targetPos(shown)))+'m':''):aiming?'NO TARGET':'';
@@ -426,19 +415,14 @@ function hud(real,shown,color){
   const k=(key,txt)=>'<b>'+key+'</b>'+txt;
   const hint=k('WASD','move / turn aim view')+k('Space','jump, twice to climb')+k('Hold right','aim')+k('Left click','strike / cancel');
   if($('keys').innerHTML!==hint)$('keys').innerHTML=hint;
-  // weak point markers, pinned to the screen edge when out of view
-  const nearest=weak.filter(w=>w.visible).sort((a,b)=>wpos(a).distanceTo(P)-wpos(b).distanceTo(P))[0];
-  weak.forEach((w,i)=>{
-    const d=wpTags[i];d.style.display=w.visible?'block':'none';if(!w.visible)return;
-    const p=wpos(w),v=p.clone().applyMatrix4(camera.matrixWorldInverse),s=toScreen(p);
-    let {x,y}=s;
-    if(v.z>0||x<30||x>W-30||y<90||y>H-70){
-      const a=Math.atan2(-v.y,v.x);
-      x=W/2+Math.cos(a)*(W/2-50);y=H/2+Math.sin(a)*(H/2-100);
-    }
-    if(TOUCH&&y>H-230&&(x>W-250||x<170))y=H-230;
-    d.style.transform=`translate(${x}px,${y}px)`;d.innerHTML='\u25c6'+(w===nearest?'<br>'+Math.round(p.distanceTo(P))+'m':'');
-  });
+  // where the dragon is, pinned to the screen edge when out of view
+  const p=wpos(beast),v=p.clone().applyMatrix4(camera.matrixWorldInverse),at=toScreen(p);
+  let {x,y}=at;
+  const off=v.z>0||x<30||x>W-30||y<90||y>H-70;
+  if(off){const a=Math.atan2(-v.y,v.x);x=W/2+Math.cos(a)*(W/2-50);y=H/2+Math.sin(a)*(H/2-100)}
+  if(TOUCH&&y>H-230&&(x>W-250||x<170))y=H-230;
+  tag3d.style.display=off||p.distanceTo(P)>35?'block':'none';
+  tag3d.style.transform=`translate(${x}px,${y}px)`;tag3d.innerHTML='\u25c6<br>'+Math.round(p.distanceTo(P))+'m';
 }
 
 /* ---- input ---- */
@@ -550,7 +534,7 @@ function touchButtons(){
   for(const id of ['bAtk','bDag','bJump','bCancel','bPause'])show(id,true);
   $('rest').style.display=TOUCH&&playing&&!aiming&&!dart&&![...fingers.values()].some(q=>q.role==='move')?'flex':'none';
   tog('bCancel','off',!aiming);
-  tog('bAtk','ready',!!dart||weak.some(w=>w.visible&&wpos(w).distanceTo(P)<4.5));
+  tog('bAtk','ready',!!dart||dragon.nearest(P).distance<REACH);
   tog('bDag','ready',aiming||!!dart);
 }
 
@@ -589,7 +573,7 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-if(location.hash.includes('test'))window.game={get P(){return P},set P(v){P.copy(v);ground=wall=cling=null;hang=0;vel.set(0,0,0)},V,beast,dragon,weak,hero,camera,colliders,
-  state:()=>({ground:!!ground,beast:onBeast(ground),cling:!!cling,dart:!!dart,aiming,P:P.toArray().map(x=>+x.toFixed(2)),hp:weak.map(w=>w.userData.hp)}),
+if(location.hash.includes('test'))window.game={get P(){return P},set P(v){P.copy(v);ground=wall=cling=null;hang=0;vel.set(0,0,0)},V,beast,dragon,hero,camera,colliders,
+  state:()=>({ground:!!ground,beast:onBeast(ground),cling:!!cling,dart:!!dart,aiming,P:P.toArray().map(x=>+x.toFixed(2)),health}),
   arrival,launch,pickAt,toScreen,wpos,step:(n,dt=1/60)=>{for(let i=0;i<n;i++)step(dt,dt);updateView(dt);renderer.render(scene,camera)},
   play:()=>setPlaying(true),stop:()=>{playing=false},look:(y,p)=>{yaw=y;pitch=p}};

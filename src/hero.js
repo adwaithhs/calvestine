@@ -30,11 +30,13 @@ export function createWraith(gltf) {
   blade.scale.setScalar(3.4);
   blade.traverse(o => o.isMesh && (o.material = o.material.clone()));   // stays solid while the body fades
   
-  const centre = new THREE.Box3().setFromObject(blade).getCenter(new THREE.Vector3());
-  const tumble = new THREE.Group();   // spins about the dagger's middle
-  blade.position.sub(centre);
-  tumble.add(blade);
-  thrown.add(tumble);
+  blade.position.sub(new THREE.Box3().setFromObject(blade).getCenter(new THREE.Vector3()));
+  thrown.add(blade);
+  // a tapering red streak behind it, so the eye can follow the flight
+  const streak = new THREE.Mesh(
+    new THREE.ConeGeometry(.2, 4.5, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -3),
+    new THREE.MeshBasicMaterial({color: 0xff4a3a, transparent: true, opacity: .45, depthWrite: false}));
+  thrown.add(streak);
 
   const materials = new Set();
   group.traverse(o => o.isMesh && materials.add(o.material));
@@ -50,7 +52,6 @@ export function createWraith(gltf) {
       d.scale.setScalar(scale * (i === 0 ? Math.max(.001, throwing ? 0 : regrow) : 1));
     });
     cloak.scale.z = 1 + Math.min(speed * .025, .8);
-    tumble.rotation.y += real * 19; // spinning flat, so it can be seen
     if (faded !== throwing) {
       faded = throwing;
       for (const m of materials) { m.transparent = faded; m.opacity = faded ? .18 : 1; m.needsUpdate = true; }
