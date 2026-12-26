@@ -1,5 +1,7 @@
 # Blink Assassin (prototype)
 
+> **AI disclosure:** this project was made with the help of AI (Claude, by Anthropic), including code, 3D models and documentation.
+
 A movement and controls prototype: a cloak-and-dagger assassin who teleports to thrown daggers, over a city of cuboid buildings with a flying dragon. The goal is to destroy its 4 glowing weak points. The beast does not fight back yet.
 
 ## Run it
