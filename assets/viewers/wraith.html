@@ -36,8 +36,8 @@ for(const t of THREE.ShapeUtils.triangulateShape(HALF.map(p=>new THREE.Vector2(p
   const [a,b,c]=t.map(i=>HALF[i]),ccw=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0,u=ccw?b:c,w=ccw?c:b;
   P.push(a,u,w,flip(a),flip(w),flip(u))}
 const geo=new THREE.BufferGeometry().setFromPoints(P);geo.computeVertexNormals();
-const bright=new THREE.Color(0x8e1c24),deep=new THREE.Color(0x3a0a12),shade=[];
-for(const p of P){const c=deep.clone().lerp(bright,Math.min(1,Math.max(0,(p.y+1.9)/3.2)));shade.push(c.r,c.g,c.b)}
+const red=new THREE.Color(0x8e1c24),shade=[];          // one flat colour: the faces differ only by how the light hits them
+for(const p of P)shade.push(red.r,red.g,red.b);
 geo.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
 const cloth=new THREE.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.85,alphaTest:.5});
 const inside=new THREE.MeshBasicMaterial({color:0x07050a,side:THREE.BackSide});
@@ -122,8 +122,8 @@ function bake(colour,withChains){const cv=document.createElement('canvas');cv.wi
   for(const c of charts){const near=withChains?STRIPS.filter(r=>PLANE[r.plane].facing(c.N,P[c.i],r.s)||PLANE[r.plane].facing(c.N,P[c.i+1],r.s)||PLANE[r.plane].facing(c.N,P[c.i+2],r.s)):[];
     for(let j=0;j<c.h;j++)for(let i=0;i<c.w;i++){
       const qx=c.mx+(i-PAD+.5)/DENS,qy=c.my+(j-PAD+.5)/DENS;p.copy(c.A).addScaledVector(c.e1,qx).addScaledVector(c.e2,qy);
-      const k=Math.min(1,Math.max(0,(p.y+1.9)/3.2)),o=((c.y+j)*AW+c.x+i)*4;
-      if(colour){px[o]=toS(deep.r+(bright.r-deep.r)*k);px[o+1]=toS(deep.g+(bright.g-deep.g)*k);px[o+2]=toS(deep.b+(bright.b-deep.b)*k)}
+      const o=((c.y+j)*AW+c.x+i)*4;
+      if(colour){px[o]=toS(red.r);px[o+1]=toS(red.g);px[o+2]=toS(red.b)}
       else{px[o]=toS(grey.r);px[o+1]=toS(grey.g);px[o+2]=toS(grey.b)}
       px[o+3]=c.veil?0:255;
       for(const r of near){if(!PLANE[r.plane].facing(c.N,p,r.s))continue;
