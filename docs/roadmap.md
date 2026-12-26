@@ -12,7 +12,7 @@
 ## Next: the dragon fights back
 
 - [ ] Player health, and a way to lose
-- [ ] Charge attack: wind-up, warning on the dragon, damage, throws the player off
+- [ ] Charged burst: wind-up, warning on the dragon, damage, throws the player off
 - [ ] Fire breath: wind-up, warning, damage
 
 ## Then: the main character

@@ -19,7 +19,7 @@ Calvestine does not know whether he is what remains of the demon, of the angel, 
 - You attack the dragon directly (no special weak points).
 - A blink never attacks by itself. You attack when you choose to, after arriving.
 - You can stay on the dragon and keep hacking.
-- The dragon has a **charge-type attack** that damages you and throws you off.
+- The dragon has a **charged burst**: it powers up, then releases a shield-like blast that damages you and shakes you off. (Charging means powering up, not rushing at you.)
 - **Fire breath** is also a charge-type attack.
 - The dragon **visibly shows** when it is charging.
 
