@@ -13,10 +13,23 @@ export function createWarnings(body, head) {
 
   // ---- fire breath: embers spiral into the mouth and pack into a growing core
   const breath = new THREE.Group();
-  const front = skull.getCenter(new THREE.Vector3()).setZ(skull.max.z + reach * .15);
-  front.y -= size.y * .2;
-  breath.position.copy(head.worldToLocal(body.localToWorld(front)));
+  // The mouth is between the two tips of the snout, wherever the pose has put them.
+  const jaw = head.getObjectByName('jaw');
+  const tipOf = (bone, side) => {                      // front vertices of a bone's own solids; side picks the lower or upper edge
+    const points = [];
+    for (const m of bone.children) if (m.isMesh) {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(toBody));
+    }
+    const far = Math.max(...points.map(p => p.z)), front = points.filter(p => p.z > far - reach * .12);
+    const edge = front.reduce((a, p) => (p.y - a.y) * side > 0 ? p : a);
+    return bone.worldToLocal(body.localToWorld(new THREE.Vector3(0, edge.y, far)));
+  };
+  const upper = tipOf(head, -1), lower = tipOf(jaw, 1), mouth = new THREE.Vector3(), ahead = new THREE.Vector3();
   head.add(breath);
+  const facing = body.getWorldQuaternion(new THREE.Quaternion()).premultiply(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+  breath.quaternion.copy(facing);                       // the group's z axis points out of the mouth
+  ahead.set(0, 0, 1).applyQuaternion(facing);
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), glowing(0xffe08a));
   const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), glowing(0xff4a10, .55));
   const embers = Array.from({length: 14}, () => new THREE.Mesh(shard, glowing(0xff7a20)));
@@ -29,10 +42,12 @@ export function createWarnings(body, head) {
   const SIDES = 7;
   const blades = Array.from({length: SIDES}, () => new THREE.Mesh(blade, steel));
   charge.add(...blades);
-  const tip = skull.getCenter(new THREE.Vector3()).setZ(skull.max.z + reach * 1.3);
-  tip.y -= size.y * .9;
-  charge.position.copy(tip);
-  body.add(charge);
+  // Level with the chest and on the dragon's centre line. It hangs from the parent, so rearing back does not tilt it.
+  const chest = new THREE.Box3();
+  for (const m of body.getObjectByName('chest').children) if (m.isMesh) chest.expandByObject(m);
+  chest.applyMatrix4(toBody);
+  charge.position.set(0, chest.getCenter(new THREE.Vector3()).y, skull.max.z + reach * .6);
+  body.parent.add(charge);
   const from = new THREE.Vector3(), to = new THREE.Vector3(), apex = new THREE.Vector3(0, 0, reach * .9);
 
   const out = new THREE.Vector3();
@@ -44,6 +59,9 @@ export function createWarnings(body, head) {
     if (breath.visible) {
       const r = reach * (.1 + .32 * t) * (1 + .12 * Math.sin(t * t * 90));
       core.scale.setScalar(r); shell.scale.setScalar(r);
+      head.updateWorldMatrix(false, true);
+      mouth.copy(lower).applyMatrix4(jaw.matrix).add(upper).multiplyScalar(.5);
+      breath.position.copy(mouth).addScaledVector(ahead, r * .9);     // grows forward, out of the jaws
       core.rotation.set(t * 9, t * 13, 0); shell.rotation.set(-t * 7, -t * 5, t * 6);
       embers.forEach((e, i) => {
         const p = (t * (2 + 3 * t) + i * .618) % 1, angle = i * 2.4 + p * 3;       // 0 far out, 1 swallowed
