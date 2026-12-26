@@ -1,4 +1,4 @@
-// Bundles the game, three.js and the two models into one self-contained dist/blink-assassin.html.
+// Bundles the game, three.js and the two models into one self-contained dist/calvestine.html.
 import * as esbuild from 'esbuild';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 
@@ -11,5 +11,5 @@ const {outputFiles} = await esbuild.build({
 const js = outputFiles[0].text.replaceAll('</script', '<\\/script');
 const html = readFileSync('src/template.html', 'utf8').replace('/*GAME*/', () => js);
 mkdirSync('dist', {recursive: true});
-writeFileSync('dist/blink-assassin.html', html);
-console.log(`Built dist/blink-assassin.html (${(html.length / 1024).toFixed(0)} KB)`);
+writeFileSync('dist/calvestine.html', html);
+console.log(`Built dist/calvestine.html (${(html.length / 1024).toFixed(0)} KB)`);

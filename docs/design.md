@@ -1,5 +1,7 @@
 # Controls, rules and logic
 
+> This describes the current demo. **Nothing in the demo is a design decision.** In particular the weak points are a temporary stand-in: the game will have the player attack the dragon directly.
+
 ## Controls
 
 | Action | Desktop | Phone |

@@ -1,4 +1,4 @@
-# Blink Assassin (prototype)
+# Calvestine (prototype)
 
 > **AI disclosure:** this project was made with the help of AI (Claude, by Anthropic), including code, 3D models and documentation.
 
@@ -6,8 +6,9 @@ A movement and controls prototype: a cloak-and-dagger assassin who teleports to 
 
 ## Run it
 
-- **Desktop:** open `dist/blink-assassin.html` in a browser. It works offline.
-- **Phone:** run `npm run serve`, then open `http://<computer-ip>:8000/blink-assassin.html` on a phone on the same Wi-Fi.
+- **Online:** https://adwaithhs.github.io/calvestine/
+- **Desktop:** open `dist/calvestine.html` in a browser. It works offline.
+- **Phone:** run `npm run serve`, then open `http://<computer-ip>:8000/calvestine.html` on a phone on the same Wi-Fi.
 - **Preview the touch layout on desktop:** add `#touch` to the URL and reload.
 
 ## Build

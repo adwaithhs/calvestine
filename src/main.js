@@ -564,6 +564,7 @@ function showSens(){
   document.documentElement.classList.toggle('lefty',TOUCH&&sens.lefty);
   document.documentElement.style.setProperty('--s',sens.size);
 }
+$('about').addEventListener('click',e=>e.stopPropagation());
 $('restart').addEventListener('click',()=>reset()); // the click then carries on into the game
 document.querySelectorAll('.opt').forEach(o=>o.addEventListener('click',e=>{
   if(e.target.id==='restart')return;

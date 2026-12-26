@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Blink Assassin - desktop demo</title>
+<title>Calvestine</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#111827;font:14px system-ui,sans-serif;color:#fff}
 canvas{display:block}
@@ -57,6 +57,8 @@ html.turned{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 .touch #start{font-size:13px;overflow:auto} .touch h1{margin:4px} .touch td{padding:1px 8px}
 html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
 html:not(.touch) .touchonly{display:none}
+#about{font-size:12px;opacity:.75} #about a{color:#7df;display:inline-block;padding:4px}
+.touch #about{font-size:11px}
 .opt{margin:6px;cursor:default} .opt button{font-size:18px;width:40px;height:32px;margin:0 8px;cursor:pointer}
 </style>
 </head>
@@ -68,7 +70,7 @@ html:not(.touch) .touchonly{display:none}
 <div id="stick"></div><div id="knob"></div>
 <div id="rest">MOVE</div><div class="tb" id="bDag"><svg viewBox="0 0 24 24"><path d="M4 20l5-5M7 13l4 4M10 14L20 4l-2 7-6 5z"/></svg><small>AIM</small></div><div class="tb" id="bJump"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg><small>JUMP</small></div><div class="tb" id="bAtk"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20M15 19l4-4M5 15l4 4"/></svg><small>STRIKE</small></div><div class="tb" id="bCancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>CANCEL</small></div><div class="tb" id="bPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
 <div id="start"><div>
-<h1>Blink Assassin</h1><p id="result"></p>
+<h1>Calvestine</h1><p id="result"></p>
 <div class="cols"><table>
 <tr><td>Hold right click</td><td>Slow-mo aim. Move the mouse, release to throw</td></tr>
 <tr><td>While aiming</td><td>A/D rotate, W/S tilt, wheel zoom, left click cancels</td></tr>
@@ -86,6 +88,7 @@ html:not(.touch) .touchonly{display:none}
 <div class="opt"><button class="wide" id="restart">Restart</button></div>
 </div></div>
 <p><b id="go">Click to play</b></p>
+<p id="about">Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>
 </div></div>
 <script type="module">/*GAME*/</script>
 </body>
