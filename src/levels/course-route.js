@@ -53,7 +53,7 @@ export function* route(bot) {
     }
   }
 
-  say('Move'); yield* wait(.5); yield* walkTo(0, -54);
+  say('Walk'); yield* wait(.5); yield* walkTo(0, -54);
   say('Surge onto the steps'); yield* surge(0, 1); yield* until(onFloor, 0, 1);
   say('Over the steps'); yield* walkTo(0, -30.5); yield* wait(.4);
   say('Surge across the gap'); yield* face(0); yield* surge(0, 1); yield* until(() => S.ground && P.z > -17, 0, 1, true, 3);
@@ -76,7 +76,7 @@ export function* route(bot) {
   yield* until(() => S.up.x > .99, 1, 0); yield* wait(.6);
   say('Push off'); yield* surge(0, 0); yield* until(onFloor, 0, 0);
 
-  say('Up and under the overhang'); yield* walkTo(-34, -14); yield* walkTo(-34, -36); yield* walkTo(-22, -34); yield* face(0);
+  say('Up and under the overhang'); yield* walkTo(-18, -14); yield* walkTo(-34, -18); yield* walkTo(-34, -36); yield* walkTo(-22, -34); yield* face(0);
   yield* until(() => S.up.y < -.99 && P.z < -27, 0, 1); yield* wait(1);
   say('Drop'); yield* surge(0, 0); yield* until(onFloor, 0, 0);
 

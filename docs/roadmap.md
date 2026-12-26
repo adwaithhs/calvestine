@@ -20,8 +20,10 @@ Decided: the wraith has no legs to speak of, the cloak is the body. Walking into
 - [x] Shared movement code, course with checklist, minimap and next-step marker
 - [x] Surface walking and surge-and-glide
 - [x] Autoplay round the course, with pause, single frame and frame number
+- [x] Cloak hugs walls and slopes: upper body upright, the rest trailing along the surface and round corners
+- [x] Edges with too little beyond them to lie on (thin slopes and slabs) are walked off
 - [ ] Owner: try the controls and say what feels wrong
-- [ ] Cloak animation: flowing lower body, bending over corners, gradual spread into the glide (try on the wraith page with a floor, wall and edge)
+- [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide
 - [ ] Blink and attack animation
 
 ## After that: the dragon's movement

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 const TOP = .45, HEM = -2.13;          // model units: nothing above the shoulders-line moves
+export const BEND = .35;              // below this the cloak lies down when hugging a surface
 const V = () => new THREE.Vector3();
 
 // a damped spring following a target vector: overshoots a little, then settles
@@ -21,16 +22,18 @@ function spring(k, damping) {
 export function createCloth(body) {
   const pieces = [];
   body.traverse(o => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || o.position.lengthSq() > 0) return;     // separately placed pieces (the eyes) ride along
     const p = o.geometry.attributes.position;
     pieces.push({o, p, rest: p.array.slice()});
     o.frustumCulled = false;
   });
-  const drag = spring(55, 7), lift = spring(70, 6), goal = V(), up = V();
+  const drag = spring(40, 11), lift = spring(40, 11), goal = V(), up = V();   // well damped: no bouncing between poses
   let phaseNow = 0, speed = 0;
+  const bent = V();
 
   // vel is in the body's own space, in world units per second
-  return function sway(vel, dt) {
+  // hug: {amount, spine} lays the lower cloak along a surface (see createCrawl)
+  return function sway(vel, dt, hug) {
     const d = drag(goal.set(vel.x, 0, vel.z).multiplyScalar(-.085).clampLength(0, 1.25), dt);
     // falling lifts and spreads the hem; rising draws it in
     const f = lift(up.set(0, THREE.MathUtils.clamp(-vel.y * .035, -.25, .85), 0), dt).y;
@@ -48,6 +51,12 @@ export function createCloth(body) {
         a[i] = x * spread + d.x * w + side * ripple * .5;
         a[i + 1] = y + w * Math.max(0, f) * .9 + w * d.length() * .22;
         a[i + 2] = z * spread + d.z * w + wave * ripple;
+        if (hug?.amount > .001 && y < BEND) {
+          hug.spine(x, y, z, bent);
+          a[i] += (bent.x + side * ripple * .25 - a[i]) * hug.amount;
+          a[i + 1] += (bent.y - a[i + 1]) * hug.amount;
+          a[i + 2] += (bent.z - a[i + 2]) * hug.amount;
+        }
       }
       p.needsUpdate = true;
       o.geometry.computeVertexNormals();
@@ -92,4 +101,76 @@ export function createShards(scene) {
     }
   }
   return {burst, update};
+}
+
+// Hugging a surface. The upper body stays upright and sinks towards it; the rest of the cloak turns down and trails
+// along it. A short chain of points follows behind, held to whatever is underneath, so that the cloak goes round
+// corners after the body does, and swings round when you turn back.
+const LINKS = 9, LINK = .25;          // world units
+const CURVE = .45, STRETCH = 1.6;     // radius of the turn and how much the trailing part draws out, in model units
+
+export function createCrawl(cloak, floor) {
+  const chain = Array.from({length: LINKS}, () => ({p: V(), n: V()}));
+  const local = chain.map(() => ({p: V(), n: V()}));
+  const step = V(), c = V(), n = V(), t = V(), front = V(), side = V(), inverse = new THREE.Quaternion(), scale = V();
+  const arc = CURVE * Math.PI / 2;
+  let amount = 0, fresh = true, unit = 1;
+
+  // how far to lower the body so that the turn ends on the surface
+  const dip = BEND - CURVE - floor;
+
+  // where a vertex resting at (x, y, z) goes, in the cloak's own space
+  function spine(x, y, z, out) {
+    const s = BEND - y, wide = 1 + Math.min(1, s / 2) * .4, ground = .07 - Math.min(0, z) * .16;
+    let lie;
+    if (s < arc) {
+      const a = s / CURVE;
+      lie = Math.sin(a);
+      c.set(0, BEND - CURVE * Math.sin(a), -CURVE * (1 - Math.cos(a)));
+      front.set(0, -Math.sin(a), Math.cos(a));
+      side.set(1, 0, 0);
+    } else {
+      // along the chain, this far behind the point under the body
+      let d = (CURVE + (s - arc) * STRETCH) * unit, i = 1;
+      while (i < LINKS - 1 && d > LINK) { d -= LINK; i++; }
+      const from = local[i - 1], to = local[i], u = d / LINK;
+      c.lerpVectors(from.p, to.p, u);
+      n.lerpVectors(from.n, to.n, u).normalize();
+      t.subVectors(to.p, from.p).normalize();
+      front.copy(n).negate();
+      side.crossVectors(front, t).normalize();
+      lie = 1;
+    }
+    // flatten front to back, and keep it just above the surface
+    out.copy(c).addScaledVector(side, x * (1 + (wide - 1) * lie)).addScaledVector(front, z * (1 - lie) - ground * lie);
+  }
+
+  // foot: the point under the body. under(point, like) finds the surface there. heading: the way you face.
+  function update(dt, {on, foot, up, heading, under}) {
+    amount += ((on || 0) - amount) * (1 - Math.exp(-9 * dt));
+    if (!on) { if (amount < .02) fresh = true; return; }
+    chain[0].p.copy(foot); chain[0].n.copy(up);
+    for (let i = 1; i < LINKS; i++) {
+      const link = chain[i], before = chain[i - 1];
+      if (fresh) { link.p.copy(before.p).addScaledVector(heading, -LINK); link.n.copy(before.n); }
+      step.subVectors(link.p, before.p);
+      if (step.lengthSq() < 1e-6) step.copy(heading).negate();
+      link.p.copy(before.p).addScaledVector(step.setLength(LINK), 1);
+      const s = under(link.p, before.n);
+      if (s) { link.p.copy(s.at); link.n.copy(s.n); } else link.n.copy(before.n);
+    }
+    fresh = false;
+  }
+
+  // the chain as the cloak sees it; call once the body is placed for this frame
+  function place() {
+    cloak.updateWorldMatrix(true, false);
+    cloak.getWorldQuaternion(inverse).invert();
+    unit = cloak.getWorldScale(scale).x;
+    chain.forEach((link, i) => {
+      cloak.worldToLocal(local[i].p.copy(link.p));
+      local[i].n.copy(link.n).applyQuaternion(inverse);
+    });
+  }
+  return {update, place, spine, dip, get amount() { return amount; }};
 }

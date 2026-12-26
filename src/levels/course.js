@@ -6,7 +6,7 @@ const STONE = 0x8c7b87, SAND = 0xaa9284, DARK = 0x756c80, PALE = 0xb4a08e;
 export default {
   title: 'Obstacle course',
   route,
-  spawn: [0, .75, -62], yaw: 0,
+  spawn: [0, .75, -84], yaw: 0,
   build({box, scene}) {
     box(320, 2, 320, 0x3b2f3d, scene, 0, -1, 0);
     const block = (w, h, d, x, z, colour) => box(w, h, d, colour, scene, x, h / 2, z);
@@ -37,7 +37,7 @@ export default {
   },
   // the quest, in order: name, what to see happen, and where to go for it ('beast' is the dragon; none: anywhere)
   tasks: [
-    ['Move', 'move', [0, 0, -54]],
+    ['Move', 'move', [0, 0, -66]],
     ['Surge', 'jump', [0, 4.8, -32]],
     ['Surge again in mid-air', 'surge', [0, 4.8, -14]],
     ['Walk up the tower', 'climb', [0, 3, 3]],

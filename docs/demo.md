@@ -48,6 +48,8 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 | Floating | `hang` | No gravity for 1 s after a blink into open air |
 | Falling | `vel` | Normal gravity |
 
+On a slope or wall the cloak lies along the surface (`createCrawl` in `src/motion.js`). Going over an edge, if the face beyond is shorter than `LIE` and is not a level top, you fall instead.
+
 On a wall, W is up and A/D sideways. A key held while turning onto a new surface keeps you going the same way until the keys change (or, on the flat, the view is moved).
 
 Positions on moving things are stored in the object's local space, so they follow the dragon's limbs.

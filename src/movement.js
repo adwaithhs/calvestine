@@ -9,6 +9,7 @@ import {pushOut} from './dragon.js';
 export const R = .75, G = 28;                     // player radius, gravity
 const RUN = 11, JUMP = 12, SURGE = 22, FALL_MAX = 28;
 const GLIDE = {sink: 4, speed: 14, turn: 3};
+const LIE = 1.8;                                  // a face shorter than this, along the way you go, is no place to lie on
 const HEAD_ON = -.5;                              // run into a face more squarely than this and you go up it
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -25,11 +26,12 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   const S = {P: V(), vel: V(), up: V(0, 1, 0), face: V(0, 0, 1), yaw: 0, pitch: .15, ground: null, groundLocal: V(),
     cling: null, hang: 0, gliding: false, surge: 0, spent: false};
   let latch = null, basisUp = V(0, 1, 0), align = null, settled = null, turned = 'inner';
+  let push = null, dropped = null;      // a surge building up; the edge you have just walked off
 
   function reset(at, yaw = 0) {
     S.P.copy(at); S.yaw = yaw; S.pitch = .15; S.vel.set(0, 0, 0); S.face.set(Math.sin(yaw), 0, Math.cos(yaw));
     leave(); S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
-    latch = align = null;
+    latch = align = push = dropped = null;
   }
   function leave() { S.ground = null; settled = null; S.up.copy(UP); basisUp.copy(UP); }
 
@@ -103,12 +105,12 @@ export function createMovement(colliders, {on = () => {}} = {}) {
 
   // arrive on a box from the air: keep heading the way you were flying, bent onto the surface
   function attach(mesh, n, input = {x: 0, y: 0}) {
-    const flight = flat(S.vel), speed = Math.min(RUN, flight.length());
+    const flight = flat(S.vel), speed = Math.min(GLIDE.speed, flight.length());
     const ahead = flight.lengthSq() > .5 ? flight.normalize() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
     if (n.y > -.9) ahead.applyQuaternion(turn(UP, n));
     S.ground = mesh; S.up.copy(n); S.face.copy(ahead).projectOnPlane(n).normalize();
     S.vel.copy(S.face).multiplyScalar(speed);
-    S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
+    S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false; push = dropped = null;
     settled = null; turned = 'inner';
     if (n.y < .9) hold(input);
     basisUp.copy(n);
@@ -118,10 +120,11 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   // one button: leap, with a burst the way you steer. Once from a surface, once more in the air.
   function jump(input = {x: 0, y: 0}) {
     const dir = flat(steer(input));
+    push = null;
     if (S.cling) { S.cling = null; S.vel.set(0, JUMP, 0).addScaledVector(dir, SURGE); }
     else if (S.ground || S.hang > 0) {
       const n = S.ground ? S.up.clone() : UP.clone();
-      if (n.y > .5) S.vel.copy(dir).multiplyScalar(SURGE).setY(JUMP);
+      if (n.y > .5) { S.vel.setY(JUMP); push = dir.lengthSq() > .01 ? {dir, t: .14} : null; }
       else if (n.y > -.5) {                        // off a wall: away from it and up
         S.vel.copy(n).multiplyScalar(10).addScaledVector(dir, SURGE * .4); S.vel.y += JUMP;
       } else S.vel.copy(n).multiplyScalar(6).addScaledVector(dir, SURGE);
@@ -129,11 +132,11 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     } else {
       if (S.spent) return;
       S.spent = true;
-      if (dir.lengthSq() > .01) { S.vel.x = dir.x * SURGE; S.vel.z = dir.z * SURGE; S.vel.y = Math.max(S.vel.y, 7); }
+      if (dir.lengthSq() > .01) { push = {dir, t: .14}; S.vel.y = Math.max(S.vel.y, 7); }
       else S.vel.y = JUMP;
       on('surge');
     }
-    leave(); latch = align = null; S.hang = 0; S.surge = .35; S.gliding = false;
+    leave(); latch = align = null; S.hang = 0; S.surge = .4; S.gliding = false;
     if (flat(S.vel).lengthSq() > 1) S.face.copy(flat(S.vel).normalize());
   }
 
@@ -144,10 +147,21 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     else if (S.ground && !isBox(S.ground)) S.P.add(S.ground.localToWorld(S.groundLocal.clone()).sub(S.P));
   }
 
+  // about to go over an edge: is the face beyond it too short to lie on? A top you can stand on never is.
+  function tooNarrow(m) {
+    const inverse = worldQ(m).invert(), up = S.up.clone().applyQuaternion(inverse), going = S.vel.clone().applyQuaternion(inverse);
+    const axes = ['x', 'y', 'z'], old = axes.reduce((a, b) => Math.abs(up[b]) > Math.abs(up[a]) ? b : a);
+    if (Math.abs(up[old]) < .999) return false;                    // already on the way round
+    const out = axes.filter(a => a !== old).reduce((a, b) => Math.abs(going[b]) > Math.abs(going[a]) ? b : a);
+    const face = V(); face[out] = Math.sign(going[out]);
+    if (face.applyQuaternion(worldQ(m)).y > .95) return false;
+    return m.userData.half[old] * 2 < LIE;                         // beyond the edge you would travel along the old normal
+  }
+
   // walking on a box, whichever way up
   function walk(dt, input) {
     const want = steer(input).multiplyScalar(RUN);
-    S.vel.lerp(want, 1 - Math.exp(-14 * dt));
+    S.vel.lerp(want, 1 - Math.exp(-(S.vel.length() > RUN + .5 ? 6 : 14) * dt));
     if (S.vel.lengthSq() > 1) S.face.copy(S.vel).normalize();
     const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .12));
     for (let i = 0; i < steps; i++) {
@@ -172,6 +186,9 @@ export function createMovement(colliders, {on = () => {}} = {}) {
         if (c.n.dot(S.up) > .3 && (!best || score > best.score)) best = {m, c, score};
       }
       if (!best) { leave(); latch = null; return; }
+      if (best.c.n.dot(S.up) < .999 && tooNarrow(best.m)) {
+        dropped = {mesh: best.m, t: .3}; leave(); latch = null; return;
+      }
       S.P.copy(best.c.at).addScaledVector(best.c.n, R);
       if (best.c.n.dot(S.up) < .99999) { turned = 'outer'; tip(best.c.n); }
       S.ground = best.m;
@@ -189,9 +206,12 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     S.gliding = !riding && S.hang <= 0 && input.jump && (S.gliding || S.vel.y < 0);
     if (S.gliding) {
       // you keep going the way you steer, or face, and sink slowly
-      const want = dir.lengthSq() > .01 ? dir : flat(S.face).normalize(), a = 1 - Math.exp(-GLIDE.turn * dt);
-      S.vel.x += (want.x * GLIDE.speed - S.vel.x) * a; S.vel.z += (want.z * GLIDE.speed - S.vel.z) * a;
-      S.vel.y += (Math.max(S.vel.y - G * dt, -GLIDE.sink) - S.vel.y) * Math.min(1, dt * 12);
+      const want = dir.lengthSq() > .01 ? dir : flat(S.face).normalize(), going = flat(S.vel), speed = going.length();
+      // turn towards where you steer, and settle to the gliding speed gently
+      going.lerp(want.clone().multiplyScalar(Math.max(speed, .1)), 1 - Math.exp(-GLIDE.turn * dt));
+      going.setLength(speed + (GLIDE.speed - speed) * (1 - Math.exp(-1.5 * dt)));
+      S.vel.x = going.x; S.vel.z = going.z;
+      S.vel.y += (Math.max(S.vel.y - G * dt, -GLIDE.sink) - S.vel.y) * (1 - Math.exp(-6 * dt));
       on('glide');
     } else {
       // a surge keeps its speed for a moment, and only slowly gives it up
@@ -199,8 +219,14 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       S.vel.x += (dir.x * RUN - S.vel.x) * a; S.vel.z += (dir.z * RUN - S.vel.z) * a;
       if (S.hang > 0) { S.hang -= dt; S.vel.y = 0; } else S.vel.y = Math.max(S.vel.y - G * dt, -FALL_MAX);
     }
+    if (push) {
+      const a = 1 - Math.exp(-22 * dt);
+      S.vel.x += (push.dir.x * SURGE - S.vel.x) * a; S.vel.z += (push.dir.z * SURGE - S.vel.z) * a;
+      if ((push.t -= dt) <= 0) push = null;
+    }
     if (flat(S.vel).lengthSq() > 2) S.face.copy(flat(S.vel).normalize());
 
+    if (dropped && (dropped.t -= dt) <= 0) dropped = null;
     const sticky = S.gliding || S.surge > 0 || input.jump;
     const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .35));
     let ride = null;
@@ -212,6 +238,7 @@ export function createMovement(colliders, {on = () => {}} = {}) {
           if (!c || c.d >= R) continue;
           S.P.copy(c.at).addScaledVector(c.n, R);
           const into = S.vel.dot(c.n);
+          if (dropped?.mesh === m) { if (into < 0) S.vel.addScaledVector(c.n, -into); continue; }   // slide off it
           // the ground always catches you; other faces do if you are surging or gliding into them
           if (into <= .5 && (c.n.y > .5 || sticky && into < -1)) {
             if (S.gliding && c.n.y < .5) on('glideToWall');
@@ -278,5 +305,18 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     }
   }
 
-  return {S, reset, carry, move, jump, look, collide, land};
+  // the surface nearest a point, preferring one that faces like `like`: the cloak lies along these
+  function surface(point, like) {
+    let best = null;
+    for (const m of colliders) {
+      if (!isBox(m)) continue;
+      const c = contact(m, point);
+      if (!c) continue;
+      const score = Math.abs(c.d) + (1 - c.n.dot(like)) * .25;
+      if (!best || score < best.score) best = {at: c.at, n: c.n, score};
+    }
+    return best && best.score < 1.5 ? best : null;
+  }
+
+  return {S, reset, carry, move, jump, look, collide, land, surface};
 }

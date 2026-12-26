@@ -296,12 +296,16 @@ function updateView(real){
     pose.setFromRotationMatrix(basisM.makeBasis(up.clone().cross(fwd).normalize(),up,fwd));
   }else pose.setFromAxisAngle(V(0,1,0),Math.hypot(vel.x,vel.z)>1.5?Math.atan2(vel.x,vel.z):S.yaw);
   hero.quaternion.slerp(pose,1-Math.exp(-14*real));
-  const lean=S.gliding?1:S.surge>0?.8:S.ground?Math.min(vel.length()*.016,.2):.3;
+  // how much of a slope you are on decides how flat the cloak lies: none on level ground, all on a wall
+  const hug=S.ground&&!onBeast(S.ground)?THREE.MathUtils.smoothstep(1-S.up.y,.02,.3):0;
+  // in the air the lean follows your speed, so that leaping, surging and gliding run into one another
+  const lean=S.ground?Math.min(vel.length()*.016,.2)*(1-hug):.3+.7*THREE.MathUtils.clamp((Math.hypot(vel.x,vel.z)-2)/12,0,1);
   body.rotation.x+=(lean-body.rotation.x)*(1-Math.exp(-8*real)); // spread out and draw in gradually
   body.position.y=S.ground?Math.sin(elapsed*2.6)*.04+.04:0;
   // how the body is moving, measured, so that walls and the dragon's back count too
-  moved.copy(P).sub(wasAt).divideScalar(Math.max(real,.001));wasAt.copy(P);if(moved.length()>30)moved.set(0,0,0);
-  wraith.update(real,{velocity:S.ground&&onBeast(S.ground)||S.cling?vel:moved,attack:atkT,throwing:!!dart});
+  moved.copy(P).sub(wasAt).divideScalar(Math.max(real,.001));wasAt.copy(P);if(moved.length()>60)moved.set(0,0,0);
+  wraith.update(real,{velocity:S.ground&&onBeast(S.ground)||S.cling?vel:moved,attack:atkT,throwing:!!dart,
+    surface:{on:hug,foot:P.clone().addScaledVector(S.up,-R),up:S.up,heading:S.face,under:M.surface}});
   shards.update(real);
   placeCamera(real);
   sky.position.copy(camera.position);
