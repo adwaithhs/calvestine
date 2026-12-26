@@ -15,6 +15,9 @@
 | Chain the next aim during flight | Hold right click | Hold AIM |
 | Jump / leap off wall | Space | JUMP |
 | Climb a wall | Space twice while facing it | JUMP twice |
+| Climb down from a roof edge | C | JUMP twice at the edge |
+| Dash | Shift | DASH |
+| Glide | Hold Space while falling | Hold JUMP |
 | Strike | Left click | STRIKE |
 | Pause / restart | Esc / R | Pause button, then Restart |
 
@@ -27,6 +30,9 @@
 
 ## Logic
 
+### Files
+`src/play.js` holds input, camera, blinking and HUD; `src/movement.js` holds how the player moves; `src/levels/` holds the city (game) and the obstacle course.
+
 ### Main loop
 `frame` -> `step` (simulation) -> `updateView` (camera, markers, HUD) -> render.
 Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, camera and dagger flight use real time.
@@ -38,6 +44,8 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 | On ground / riding beast | `ground`, `groundLocal` | Follows the surface it stands on |
 | On wall | `wall` | W/S up and down, A/D sideways, relative to the wall |
 | Clinging | `cling` | Held in place (underside, dragon) |
+| Dashing | `dash` | A short burst, once per time in the air |
+| Gliding | `gliding` | Jump held while falling: slow sink, steerable. Flying into a wall grabs it |
 | Floating | `hang` | No gravity for 1 s after a blink into open air |
 | Falling / jumping | `vel` | Normal gravity |
 
@@ -59,7 +67,7 @@ It flaps when climbing and mostly glides when sinking (`animate` in `src/dragon.
 The dragon has `HEALTH` points. A blink never strikes by itself; `attack` takes one point when the player is within `REACH` of the dragon's hide (`dragon.nearest`).
 
 ### Collision
-The player is a sphere (radius `R`). City blocks are oriented boxes; each dragon part is a convex solid tested against its own faces (`collide`, `pushOut`).
+The player is a sphere (radius `R`). On a surface that faces mostly up it is lifted straight up, so it does not creep down slopes. City blocks are oriented boxes; each dragon part is a convex solid tested against its own faces (`collide`, `pushOut`).
 On the dragon you can stand on anything that faces up, except the wings: a blink onto a wing clings to it.
 
 ### Screen and input
@@ -72,12 +80,13 @@ On the dragon you can stand on anything that faces up, except the wings: a blink
 | What | Where |
 |---|---|
 | Player radius, gravity, blink range, slow-mo speed | `R`, `G`, `RANGE`, `SLOW` |
-| Run and wall speed | `moveDir().multiplyScalar(11)`, `wallRun` |
+| Run, jump, dash, glide | `RUN`, `JUMP`, `DASH`, `GLIDE` in `src/movement.js` |
 | Flight time | `dur` in `launch` |
-| Dragon path and speed | `moveBeast` |
+| Dragon path and speed | `beast` in `src/levels/` |
 | Wingbeat speed | `FLAP_SPEED` in `src/dragon.js` |
 | Model sizes | `DRAGON_SCALE`, `WRAITH_SCALE` in `scripts/export-assets.mjs` |
-| City layout | the `seed` value under `/* city */` |
+| City layout | the `seed` value in `src/levels/city.js` |
+| Course layout and checklist | `src/levels/course.js` |
 | Default sensitivity and layout | `sens` |
 
 ## Performance

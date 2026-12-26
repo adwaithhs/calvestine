@@ -13,27 +13,14 @@
 
 ## Next: the wraith's movement and fluid animation
 
-An obstacle course on its own page, using the same movement code as the game. Polish the animations while going through it.
+An obstacle course on its own page, using the same movement code as the game. Plain movement first, then polish the animations while going through it.
 
-- [ ] Move the player's movement out of `main.js` so the course and the game share it
-- [ ] Build the course (simple geometric shapes)
-
-The course must test:
-
-| What | Today |
-|---|---|
-| Movement | Works, needs animation |
-| Jumping | Works, needs animation |
-| Dashing | New |
-| Gliding when falling or jumping from height (the cloak lets them) | New |
-| Climbing a wall | Works, needs animation |
-| Wall to roof | Works, needs animation |
-| Roof to wall | New |
-| Wall to adjacent wall | New |
-| Every type of blink (onto ground or roof, wall, ride, cling, mid-air) | Works, needs animation |
-| Slanted surfaces | Untested |
-
-- [ ] Show on screen when a nearby wall can be climbed
+- [x] Move the player's movement out of `main.js` so the course and the game share it
+- [x] Build the course (simple geometric shapes), with a checklist
+- [x] Dash, glide (flying into a wall grabs it), roof to wall, wall to adjacent wall
+- [x] Show on screen when a nearby wall can be climbed
+- [ ] Owner: try the controls and say what feels wrong
+- [ ] Animate: run, jump and land, dash, glide, climb and wall moves, blink, slopes
 
 ## After that: the dragon's movement
 

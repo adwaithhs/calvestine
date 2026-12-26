@@ -21,6 +21,7 @@ const view = async (title, entry) => (await page('src/pages/view.html', entry)).
 const pages = {
   'index.html': read('src/pages/index.html'),                 // only links: loads no scene
   'game.html': await page('src/pages/game.html', 'src/main.js'),
+  'course.html': await page('src/pages/game.html', 'src/course.js'),
   'dragon.html': await view('Dragon', 'src/view/dragon.js'),
   'wraith.html': await view('Wraith', 'src/view/wraith.js'),
   'dragon-demo.html': read('assets/viewers/dragon.html'),
