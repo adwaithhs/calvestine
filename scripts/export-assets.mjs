@@ -49,6 +49,7 @@ window.exportGLB=async()=>{
 
 const wraithHook = `
 window.exportGLB=async()=>{
+  await painted;
   const out=new THREE.Group();out.name='wraith';
   const inner=new THREE.Group();inner.name='wraithRoot';out.add(inner);
   inner.scale.setScalar(${WRAITH_SCALE});inner.position.set(0,${WRAITH_FEET}+2.126137*${WRAITH_SCALE},.3*${WRAITH_SCALE});

@@ -9,9 +9,12 @@ canvas{display:block;touch-action:none}
 button{background:#14282e;color:inherit;border:1px solid #47707a;border-radius:5px;padding:3px 8px;margin:2px 1px;cursor:pointer;font:inherit}
 button.on{background:#555a66;border-color:#aeb4c2}
 label{display:block}
+#loading{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000b;color:#fff;font:14px system-ui,sans-serif;padding:8px 14px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#loading[hidden]{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
+<div id="loading">Loading…</div>
 <div id="ui"><b>Wraith</b><div>Drag to turn, scroll or pinch to zoom. <a href="index.html" style="color:#7df">Menu</a></div>
 <div style="margin-top:7px"><span id="views"></span></div>
 <div style="margin-top:7px"><label><input type="checkbox" id="colour" checked> colour (off = grey)</label><label><input type="checkbox" id="eyes" checked> eyes</label><label><input type="checkbox" id="emblem" checked> emblem</label><label><input type="checkbox" id="daggers" checked> daggers</label><label><input type="checkbox" id="edges"> polygon edges</label><label><input type="checkbox" id="chainbox" checked> chains</label></div></div>
@@ -37,7 +40,8 @@ for(const t of THREE.ShapeUtils.triangulateShape(HALF.map(p=>new THREE.Vector2(p
   P.push(a,u,w,flip(a),flip(w),flip(u))}
 const geo=new THREE.BufferGeometry().setFromPoints(P);geo.computeVertexNormals();
 const red=new THREE.Color(0x8e1c24),shade=[];          // one flat colour: the faces differ only by how the light hits them
-for(const p of P)shade.push(red.r,red.g,red.b);
+// until the texture is painted these colours are what shows, so the front face starts out black
+P.forEach((p,i)=>{const c=i<CLOTH?red:new THREE.Color(0x07050a);shade.push(c.r,c.g,c.b)});
 geo.setAttribute('color',new THREE.Float32BufferAttribute(shade,3));
 const cloth=new THREE.MeshStandardMaterial({color:0xffffff,flatShading:true,roughness:.85,alphaTest:.5});
 const inside=new THREE.MeshBasicMaterial({color:0x07050a,side:THREE.BackSide});
@@ -117,10 +121,15 @@ for(const c of charts)c.q.forEach(([x,y],k)=>{uvs[(c.i+k)*2]=(c.x+PAD+(x-c.mx)*D
 geo.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
 const link=tex.image.getContext('2d').getImageData(0,0,128,32).data;
 const toS=v=>Math.round(255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055));
-function bake(colour,withChains){const cv=document.createElement('canvas');cv.width=AW;cv.height=AH;const g=cv.getContext('2d'),img=g.createImageData(AW,AH),px=img.data;
+// Painting takes a while, so it works in short slices and lets the page draw and respond in between.
+const breathe=()=>new Promise(ok=>setTimeout(ok));
+async function bake(colour,withChains,progress){const cv=document.createElement('canvas');cv.width=AW;cv.height=AH;const g=cv.getContext('2d'),img=g.createImageData(AW,AH),px=img.data;
   const grey=new THREE.Color(0x8d929e),p=V(0,0,0);
+  const total=charts.reduce((n,c)=>n+c.h,0);let rows=0,since=performance.now();
   for(const c of charts){const near=withChains?STRIPS.filter(r=>PLANE[r.plane].facing(c.N,P[c.i],r.s)||PLANE[r.plane].facing(c.N,P[c.i+1],r.s)||PLANE[r.plane].facing(c.N,P[c.i+2],r.s)):[];
-    for(let j=0;j<c.h;j++)for(let i=0;i<c.w;i++){
+    for(let j=0;j<c.h;j++,rows++){
+      if(performance.now()-since>30){progress(rows/total);await breathe();since=performance.now()}
+      for(let i=0;i<c.w;i++){
       const qx=c.mx+(i-PAD+.5)/DENS,qy=c.my+(j-PAD+.5)/DENS;p.copy(c.A).addScaledVector(c.e1,qx).addScaledVector(c.e2,qy);
       const o=((c.y+j)*AW+c.x+i)*4;
       if(colour){px[o]=toS(red.r);px[o+1]=toS(red.g);px[o+2]=toS(red.b)}
@@ -134,11 +143,19 @@ function bake(colour,withChains){const cv=document.createElement('canvas');cv.wi
           if(u>r.last)continue}
         if(Math.abs(v)>=W)continue;
         const tu=Math.floor((((r.u0+u*r.k/PITCH)%1)+1)%1*128),tv=Math.min(31,Math.floor((W-v)/(2*W)*32)),t=(tv*128+tu)*4;
-        if(link[t+3]>127){px[o]=link[t];px[o+1]=link[t+1];px[o+2]=link[t+2];px[o+3]=255}}}}
+        if(link[t+3]>127){px[o]=link[t];px[o+1]=link[t+1];px[o+2]=link[t+2];px[o+3]=255}}}}}
   g.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const baked={};
-function paint(){const c=$('colour').checked,w=$('chainbox').checked,k=''+c+w;cloth.map=baked[k]||(baked[k]=bake(c,w));cloth.needsUpdate=true}
-cloth.vertexColors=false;paint();
+let wanted;
+async function paint(){
+  const c=$('colour').checked,w=$('chainbox').checked,k=''+c+w,note=$('loading');wanted=k;
+  note.hidden=!!baked[k]&&!!baked[k].done;
+  const job=baked[k]||(baked[k]={map:bake(c,w,f=>{if(wanted===k)note.textContent=`Painting the cloak… ${Math.round(f*100)}%`})});
+  const map=await job.map;job.done=true;
+  if(wanted!==k)return;                        // another choice was made while this one was painting
+  cloth.map=map;cloth.vertexColors=false;cloth.needsUpdate=true;note.hidden=true}
+cloth.vertexColors=true;
+const painted=paint();
 $('chainbox').onchange=paint;
 const E=EDGES.map(p=>V(...p));
 const lines=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(E),new THREE.LineBasicMaterial({color:0x0c0d10}));lines.visible=false;scene.add(lines);
