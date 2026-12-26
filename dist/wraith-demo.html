@@ -13,12 +13,12 @@ label{display:block}
 #loading[hidden]{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-</head><body>
+</head><body><div id="boot" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;background:#000c;color:#fff;font:14px system-ui,sans-serif;padding:9px 16px;border-radius:20px;pointer-events:none">Loading…</div>
 <div id="loading">Loading…</div>
 <div id="ui"><b>Wraith</b><div>Drag to turn, scroll or pinch to zoom. <a href="index.html" style="color:#7df">Menu</a></div>
 <div style="margin-top:7px"><span id="views"></span></div>
 <div style="margin-top:7px"><label><input type="checkbox" id="colour" checked> colour (off = grey)</label><label><input type="checkbox" id="eyes" checked> eyes</label><label><input type="checkbox" id="emblem" checked> emblem</label><label><input type="checkbox" id="daggers" checked> daggers</label><label><input type="checkbox" id="edges"> polygon edges</label><label><input type="checkbox" id="chainbox" checked> chains</label></div></div>
-<script type="module">
+<script type="text/plain" id="code">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),D=Math.PI/180;
@@ -256,4 +256,12 @@ addEventListener('resize',resize);resize();view('3/4');
 // keep a pinch from going inside the model or losing it
 {const d=orbit.getDistance();orbit.enablePan=false;orbit.minDistance=d*.55;orbit.maxDistance=d*2;}
 R.setAnimationLoop(()=>{orbit.update();R.render(scene,cam)});
+</script>
+<script>
+addEventListener('load',()=>setTimeout(()=>{
+  const s=document.createElement('script'),boot=document.getElementById('boot');s.type='module';
+  s.onerror=()=>boot.textContent='Could not load. Check the connection and reload.';
+  s.textContent=document.getElementById('code').textContent+';document.getElementById("boot").remove()';
+  document.body.appendChild(s);
+},60));
 </script></body></html>

@@ -29,10 +29,29 @@ const pages = {
 // A page compares its version with version.txt on the server to spot a newer build.
 const version = createHash('sha256').update(Object.values(pages).join('')).digest('hex').slice(0, 7);
 const update = read('src/pages/update.html');
+// A page's 3D code would hold back DOMContentLoaded and load, so the browser keeps showing the page as loading.
+// Park the code as inert text and start it once the page has loaded, with a label up in the meantime.
+const BOOT = `<div id="boot" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;background:#000c;color:#fff;font:14px system-ui,sans-serif;padding:9px 16px;border-radius:20px;pointer-events:none">Loading…</div>`;
+const START = `<script>
+addEventListener('load',()=>setTimeout(()=>{
+  const s=document.createElement('script'),boot=document.getElementById('boot');s.type='module';
+  s.onerror=()=>boot.textContent='Could not load. Check the connection and reload.';
+  s.textContent=document.getElementById('code').textContent+';document.getElementById("boot").remove()';
+  document.body.appendChild(s);
+},60));
+</script>`;
+function later(html) {
+  const open = '<script type="module">', from = html.lastIndexOf(open);
+  if (from < 0) return html;                                  // a page without 3D
+  const to = html.indexOf('</script>', from);
+  const out = html.slice(0, from) + '<script type="text/plain" id="code">' + html.slice(from + open.length, to) + '</script>\n' + START + html.slice(to + 9);
+  return out.replace(/<body[^>]*>/, body => body + BOOT);
+}
+
 rmSync('dist', {recursive: true, force: true});
 mkdirSync('dist');
 for (const [name, html] of Object.entries(pages)) {
-  writeFileSync(`dist/${name}`, html.replace('%UPDATE%', () => update).replace('%VERSION%', version));
+  writeFileSync(`dist/${name}`, later(html.replace('%UPDATE%', () => update).replace('%VERSION%', version)));
   console.log(`dist/${name} (${(html.length / 1024).toFixed(0)} KB)`);
 }
 writeFileSync('dist/version.txt', version);
