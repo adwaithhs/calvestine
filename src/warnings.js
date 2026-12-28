@@ -44,7 +44,7 @@ export function createWarnings(body, head) {
   all.applyMatrix4(toBody);
   const burstShell = new THREE.Group(), half = all.getSize(new THREE.Vector3()).multiplyScalar(.62);
   burstShell.position.copy(all.getCenter(new THREE.Vector3()));
-  const ball = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = ball.attributes.position;
+  const ball = new THREE.IcosahedronGeometry(1, 1), p = ball.attributes.position;
   const panels = Array.from({length: p.count / 3}, (_, i) => {
     const corners = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, i * 3 + k).multiply(half));
     const centre = corners.reduce((a, c) => a.add(c), new THREE.Vector3()).divideScalar(3);
