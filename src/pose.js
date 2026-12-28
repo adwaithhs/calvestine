@@ -1,0 +1,47 @@
+// How the wraith holds itself while it moves: which way up and which way round it is, how far it leans, and how
+// its cloak lies on what it walks on. The game and the wraith's view page both use this.
+import * as THREE from 'three';
+
+const R = .75;                          // the player's radius: the surface is this far below
+const TURN = 6;                         // fastest it turns round, in radians a second
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function createPose(hero, lean, wraith) {
+  const heading = new THREE.Vector3(0, 0, 1), up = UP.clone(), target = new THREE.Vector3(), side = new THREE.Vector3();
+  const pose = new THREE.Quaternion(), carry = new THREE.Quaternion(), matrix = new THREE.Matrix4();
+  const moved = new THREE.Vector3(), wasAt = new THREE.Vector3(), foot = new THREE.Vector3();
+  let time = 0;
+
+  // S: the movement state. riding: standing on the dragon. surface(point): the surface under a point.
+  return function update(dt, {S, surface, riding = false, attack = 0, throwing = false}) {
+    const on = !!S.ground && !riding, speed = Math.hypot(S.vel.x, S.vel.z);
+    time += dt;
+    hero.position.copy(S.P);
+
+    // turn the heading with the surface, then round towards where you are going, no faster than TURN
+    const newUp = on ? S.up : UP;
+    heading.applyQuaternion(carry.setFromUnitVectors(up, newUp));
+    up.copy(newUp);
+    if (on) target.copy(S.face); else if (speed > 1.5) target.set(S.vel.x, 0, S.vel.z); else target.set(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    target.projectOnPlane(up).normalize();
+    heading.projectOnPlane(up);
+    if (heading.lengthSq() < 1e-4) heading.copy(target); else heading.normalize();
+    const round = Math.atan2(side.crossVectors(heading, target).dot(up), heading.dot(target));
+    heading.applyAxisAngle(up, THREE.MathUtils.clamp(round, -TURN * dt, TURN * dt));
+    pose.setFromRotationMatrix(matrix.makeBasis(side.crossVectors(up, heading), up, heading));
+    hero.quaternion.slerp(pose, 1 - Math.exp(-10 * dt));
+
+    // how much of a slope you are on decides how flat the cloak lies: none on level ground, all on a wall
+    const hug = on ? THREE.MathUtils.smoothstep(1 - S.up.y, .02, .3) : 0;
+    // in the air the lean follows your speed, so that leaping, surging and gliding run into one another
+    const tilt = S.ground ? Math.min(S.vel.length() * .016, .2) * (1 - hug) : .3 + .7 * THREE.MathUtils.clamp((speed - 2) / 12, 0, 1);
+    lean.rotation.x += (tilt - lean.rotation.x) * (1 - Math.exp(-8 * dt));
+    lean.position.y = S.ground ? Math.sin(time * 2.6) * .04 + .04 : 0;
+
+    // how the body is moving, measured, so that walls and the dragon's back count too
+    moved.copy(S.P).sub(wasAt).divideScalar(Math.max(dt, .001)); wasAt.copy(S.P);
+    if (moved.length() > 60) moved.set(0, 0, 0);
+    wraith.update(dt, {velocity: riding || S.cling ? S.vel : moved, attack, throwing,
+      surface: {on: hug, foot: foot.copy(S.P).addScaledVector(S.up, -R), up: S.up, heading, under: surface}});
+  };
+}

@@ -115,14 +115,15 @@ export function createCrawl(cloak, floor) {
   const local = chain.map(() => ({p: V(), n: V()}));
   const step = V(), c = V(), n = V(), t = V(), front = V(), side = V(), inverse = new THREE.Quaternion(), scale = V();
   const arc = CURVE * Math.PI / 2;
-  let amount = 0, fresh = true, unit = 1;
+  let amount = 0, fresh = true, unit = 1, phase = 0;
+  const ref = V(), axis = V();
 
   // how far to lower the body so that the turn ends on the surface
   const dip = BEND - CURVE - floor;
 
   // where a vertex resting at (x, y, z) goes, in the cloak's own space
   function spine(x, y, z, out) {
-    const s = BEND - y, wide = 1 + Math.min(1, s / 2) * .4, ground = .07 - Math.min(0, z) * .16;
+    const s = BEND - y, wide = 1 + Math.min(1, s / 2.2) * .7, ground = .07 - Math.min(0, z) * .16;
     let lie;
     if (s < arc) {
       const a = s / CURVE;
@@ -142,13 +143,17 @@ export function createCrawl(cloak, floor) {
       side.crossVectors(front, t).normalize();
       lie = 1;
     }
+    // towards the hem it lifts off and ripples, a little as it does when falling
+    const tail = Math.min(1, Math.max(0, (s - arc) / 2));
+    c.addScaledVector(front, -tail * tail * (.2 + .13 * Math.sin(phase - s * 3.2 + Math.abs(x) * 1.6)));
     // flatten front to back, and keep it just above the surface
     out.copy(c).addScaledVector(side, x * (1 + (wide - 1) * lie)).addScaledVector(front, z * (1 - lie) - ground * lie);
   }
 
   // foot: the point under the body. under(point, like) finds the surface there. heading: the way you face.
   function update(dt, {on, foot, up, heading, under}) {
-    amount += ((on || 0) - amount) * (1 - Math.exp(-9 * dt));
+    amount += ((on || 0) - amount) * (1 - Math.exp(-7 * dt));
+    phase += dt * 6;
     if (!on) { if (amount < .02) fresh = true; return; }
     chain[0].p.copy(foot); chain[0].n.copy(up);
     for (let i = 1; i < LINKS; i++) {
@@ -156,7 +161,17 @@ export function createCrawl(cloak, floor) {
       if (fresh) { link.p.copy(before.p).addScaledVector(heading, -LINK); link.n.copy(before.n); }
       step.subVectors(link.p, before.p);
       if (step.lengthSq() < 1e-6) step.copy(heading).negate();
-      link.p.copy(before.p).addScaledVector(step.setLength(LINK), 1);
+      // cloth does not fold back on itself: each link bends only so far from the one before, so that after a
+      // turn the trail swings round gradually
+      step.normalize();
+      if (i === 1) ref.copy(heading).negate(); else ref.subVectors(before.p, chain[i - 2].p).normalize();
+      const bend = ref.angleTo(step), most = i === 1 ? .25 : .27;
+      if (bend > most) {
+        axis.crossVectors(ref, step);
+        if (axis.lengthSq() < 1e-6) axis.copy(before.n);
+        step.copy(ref).applyAxisAngle(axis.normalize(), most);
+      }
+      link.p.copy(before.p).addScaledVector(step, LINK);
       const s = under(link.p);
       if (s) { link.p.copy(s.at); link.n.copy(s.n); } else link.n.copy(before.n);
     }

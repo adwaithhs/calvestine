@@ -21,9 +21,10 @@ export function createStage({distance, height = 0}) {
   addEventListener('resize', resize);
   new ResizeObserver(resize).observe(bar); resize();
 
+  let zoom = 1;                                           // further off while there is scenery to see
   const look = (x, y, z) => {
     // step further back on a narrow (upright phone) screen
-    const far = distance * Math.max(1, 1.1 / camera.aspect);
+    const far = distance * zoom * Math.max(1, 1.1 / camera.aspect);
     controls.target.set(0, height, 0);
     controls.minDistance = distance * .6; controls.maxDistance = far * 2;
     camera.position.set(x, y, z).normalize().multiplyScalar(far).add(controls.target);
@@ -59,5 +60,12 @@ export function createStage({distance, height = 0}) {
       renderer.render(scene, camera);
     });
   }
-  return {scene, camera, row, start};
+  // keep looking at something that moves
+  const step = new THREE.Vector3();
+  function follow(point) { step.subVectors(point, controls.target); camera.position.add(step); controls.target.add(step); }
+  function setZoom(next) {
+    camera.position.sub(controls.target).multiplyScalar(next / zoom).add(controls.target);
+    controls.minDistance *= next / zoom; controls.maxDistance *= next / zoom; zoom = next;
+  }
+  return {scene, camera, row, start, follow, setZoom};
 }

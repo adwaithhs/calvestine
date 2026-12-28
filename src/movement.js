@@ -7,7 +7,10 @@ import * as THREE from 'three';
 import {pushOut} from './dragon.js';
 
 export const R = .75, G = 28;                     // player radius, gravity
-const RUN = 11, JUMP = 12, SURGE = 22, FALL_MAX = 28;
+const RUN = 11, CLIMB = 7.5, CORNER = 5.5;       // climbing and rounding corners are slower, so they can be followed
+const EDGE = 1.2;                                 // how round an outer edge is to walk over
+const NUDGE = 5;                                  // how fast you are eased off a corner you are not crossing
+const JUMP = 12, SURGE = 22, FALL_MAX = 28;
 const GLIDE = {sink: 4, speed: 14, turn: 3};
 const LIE = 1.8;                                  // a face shorter than this, along the way you go, is no place to lie on
 export const FILLET = 2.2;                        // inner corners are walked as if a quarter circle of this radius joined them
@@ -24,12 +27,15 @@ const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // on(event) reports what happened, for effects and for the course checklist
 export function createMovement(colliders, {on = () => {}} = {}) {
   const S = {P: V(), vel: V(), up: V(0, 1, 0), face: V(0, 0, 1), yaw: 0, pitch: .15, ground: null, groundLocal: V(),
-    cling: null, hang: 0, gliding: false, surge: 0, spent: false};
+    cling: null, hang: 0, gliding: false, surge: 0, spent: false, turning: 0,
+    last: V(0, 0, 1),        // the way you last moved
+    ahead: V(0, 0, 1)};       // which way the forward key leads: carried with you over corners
   let latch = null, basisUp = V(0, 1, 0), align = null, settled = null, turned = 'inner';
   let push = null, dropped = null;      // a surge building up; the edge you have just walked off
 
   function reset(at, yaw = 0) {
     S.P.copy(at); S.yaw = yaw; S.pitch = .15; S.vel.set(0, 0, 0); S.face.set(Math.sin(yaw), 0, Math.cos(yaw));
+    S.ahead.copy(S.face); S.last.copy(S.face); S.turning = 0;
     leave(); S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
     latch = align = push = dropped = null;
   }
@@ -39,15 +45,18 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   function contact(m, point) {
     const h = m.userData.half;
     if (point.distanceTo(m.localToWorld(m.userData.center.clone())) > h.length() + R + .5) return;
-    const l = m.worldToLocal(point.clone()), c = l.clone().clamp(h.clone().negate(), h);
+    // a box with rounded edges: a smaller box, grown by the rounding
+    const round = Math.min(EDGE, h.x, h.y, h.z), core = h.clone().subScalar(round);
+    const l = m.worldToLocal(point.clone()), c = l.clone().clamp(core.clone().negate(), core);
     const n = l.clone().sub(c);
     let d = n.length();
     if (d > 1e-5) n.divideScalar(d);
     else {
       let best = 1e9, axis = 'y';
-      for (const a of ['x', 'y', 'z']) { const g = h[a] - Math.abs(l[a]); if (g < best) { best = g; axis = a; } }
-      n.set(0, 0, 0)[axis] = Math.sign(l[axis]) || 1; c[axis] = n[axis] * h[axis]; d = -best;
+      for (const a of ['x', 'y', 'z']) { const g = core[a] - Math.abs(l[a]); if (g < best) { best = g; axis = a; } }
+      n.set(0, 0, 0)[axis] = Math.sign(l[axis]) || 1; c[axis] = n[axis] * core[axis]; d = -best;
     }
+    c.addScaledVector(n, round); d -= round;
     return {d, n: n.applyQuaternion(worldQ(m)), at: m.localToWorld(c)};
   }
 
@@ -73,10 +82,10 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       }
     }
     if (!nearest) return;
-    if (only < 2) return {d: nearest.d, n: nearest.n.clone(), mesh: nearest.mesh};
+    if (only < 2) return {d: nearest.d, n: nearest.n.clone(), mesh: nearest.mesh, inner: false};
     const len = Math.hypot(...pos.map((p, k) => Math.max(p, neg[k])));
     const n = V(pos[0] - neg[0], pos[1] - neg[1], pos[2] - neg[2]);
-    return {d: FILLET - len, n: n.lengthSq() > 1e-8 ? n.normalize() : nearest.n.clone(), mesh: nearest.mesh};
+    return {d: FILLET - len, n: n.lengthSq() > 1e-8 ? n.normalize() : nearest.n.clone(), mesh: nearest.mesh, inner: true};
   }
   // move a point out until it is a player's radius clear of the surface; returns what it was up against
   function clear(point) {
@@ -93,16 +102,24 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   // tip everything that belongs to the body over, from one surface onto the next
   function tip(n) {
     const q = turn(S.up, n);
-    S.vel.applyQuaternion(q); S.face.applyQuaternion(q); S.up.copy(n);
+    if (S.up.dot(n) < .9999) S.turning = .15;
+    S.vel.applyQuaternion(q); S.face.applyQuaternion(q); S.ahead.applyQuaternion(q); S.last.applyQuaternion(q); S.up.copy(n);
   }
 
   /* ---- steering ---- */
   // forward and right on the current surface, as seen by the player: on a wall, forward is up
   function basis() {
-    const wall = S.ground && Math.abs(S.up.y) < .5;
-    const f = wall ? UP.clone() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
-    const r = wall ? f.clone().cross(S.up).normalize() : f.clone().cross(UP).normalize();
-    if (S.ground) { f.projectOnPlane(S.up).normalize(); r.projectOnPlane(S.up).normalize(); }
+    const right = () => V(Math.sin(S.yaw), 0, Math.cos(S.yaw)).cross(UP);
+    if (!S.ground) { const f = V(Math.sin(S.yaw), 0, Math.cos(S.yaw)); return {f, r: right()}; }
+    // on the flat, forward is where you are looking (but not while the view is still coming round for you)
+    if (S.up.y > .5 && !latch && !align) S.ahead.set(Math.sin(S.yaw), 0, Math.cos(S.yaw)).projectOnPlane(S.up).normalize();
+    // on a wall, left and right are the screen's, and forward carries on up or down, whichever you were doing
+    if (Math.abs(S.up.y) <= .5) {
+      const f = V(0, S.ahead.y < -.2 ? -1 : 1, 0).projectOnPlane(S.up).normalize();
+      return {f, r: UP.clone().cross(S.up).normalize()};
+    }
+    const f = S.ahead.clone().projectOnPlane(S.up).normalize();
+    const r = S.up.y > .5 && !latch && !align ? right().projectOnPlane(S.up).normalize() : f.clone().cross(S.up).normalize();
     return {f, r};
   }
   // the direction being asked for, with length up to 1. Just after turning onto a new surface, keep going the way
@@ -137,9 +154,9 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       if (was.kind === 'wall' && kind === 'wall') on('adjacentWall');
     }
     const facing = Math.atan2(S.face.x, S.face.z), away = Math.abs(angle(S.yaw, facing)) > 1.6;
-    if (kind === 'wall') align = {yaw: Math.atan2(-n.x, -n.z), pitch: S.face.y < -.5 ? .6 : -.1, t: .7};
-    else if (kind === 'ceiling') align = {yaw: flat(S.face).lengthSq() > .1 ? facing : S.yaw, pitch: -.45, t: .7};
-    else if (was?.kind === 'wall' || was?.kind === 'ceiling') align = {yaw: away ? facing : S.yaw, pitch: .15, t: .7};
+    if (kind === 'wall') align = {yaw: Math.atan2(-n.x, -n.z), pitch: S.face.y < -.5 ? .6 : -.1, over: S.face.y < -.5, t: 2.2};
+    else if (kind === 'ceiling') align = {yaw: flat(S.face).lengthSq() > .1 ? facing : S.yaw, pitch: -.45, t: 2.2};
+    else if (was?.kind === 'wall' || was?.kind === 'ceiling') align = {yaw: away ? facing : S.yaw, pitch: .15, t: 2.2};
   }
 
   // arrive on a box from the air: keep heading the way you were flying, bent onto the surface
@@ -147,7 +164,7 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     const flight = flat(S.vel), speed = Math.min(GLIDE.speed, flight.length());
     const ahead = flight.lengthSq() > .5 ? flight.normalize() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
     if (n.y > -.9) ahead.applyQuaternion(turn(UP, n));
-    S.ground = mesh; S.up.copy(n); S.face.copy(ahead).projectOnPlane(n).normalize();
+    S.ground = mesh; S.up.copy(n); S.face.copy(ahead).projectOnPlane(n).normalize(); S.ahead.copy(S.face); S.last.copy(S.face);
     S.vel.copy(S.face).multiplyScalar(speed);
     S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false; push = dropped = null;
     settled = null; turned = 'inner';
@@ -197,11 +214,33 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     return m.userData.half[old] * 2 < LIE;                         // beyond the edge you would travel along the old normal
   }
 
+  // A corner is for crossing, not for staying on: unless you are heading across it, you are eased off it, on
+  // the way you were going, or back if you had barely started. (Half over a corner the cloak has nothing sensible to lie on.)
+  function leaveCorner(dt) {
+    const f = field(S.P);
+    if (!f) return;
+    const q = worldQ(f.mesh), l = S.up.clone().applyQuaternion(q.clone().invert());
+    const axis = Math.abs(l.x) > Math.abs(l.y) ? (Math.abs(l.x) > Math.abs(l.z) ? 'x' : 'z') : (Math.abs(l.y) > Math.abs(l.z) ? 'y' : 'z');
+    const face = V(); face[axis] = Math.sign(l[axis]); face.applyQuaternion(q);
+    if (f.inner && S.up.y > .5) face.copy(UP);                        // only brushing the foot of a wall: stay down
+    const off = S.up.angleTo(face);
+    if (off < .06) return;
+    const across = face.clone().projectOnPlane(S.up).normalize().multiplyScalar(f.inner ? -1 : 1);
+    const speed = S.vel.length();
+    if (speed > 1) { S.last.copy(S.vel).divideScalar(speed); if (Math.abs(S.last.dot(across)) > .5) return; }
+    else if (off > (f.inner ? .6 : .25) && S.last.dot(across) < -.5) across.negate();   // well into it: finish
+    S.P.addScaledVector(across, Math.min(NUDGE * dt, off * R));
+    S.turning = .15;
+  }
+
   // walking on a box, whichever way up
   function walk(dt, input) {
-    const want = steer(input).multiplyScalar(RUN);
-    S.vel.lerp(want, 1 - Math.exp(-(S.vel.length() > RUN + .5 ? 6 : 14) * dt));
+    S.turning = Math.max(0, S.turning - dt);
+    const top = S.turning > 0 ? CORNER : S.up.y > .7 ? RUN : CLIMB;
+    const want = steer(input).multiplyScalar(top);
+    S.vel.lerp(want, 1 - Math.exp(-(S.vel.length() > top + .5 ? 7 : 14) * dt));
     if (S.vel.lengthSq() > 1) S.face.copy(S.vel).normalize();
+    leaveCorner(dt);
     const steps = Math.max(1, Math.ceil(S.vel.length() * dt / .12));
     for (let i = 0; i < steps; i++) {
       S.P.addScaledVector(S.vel, dt / steps);
@@ -300,8 +339,10 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   function move(dt, input) {
     S.surge = Math.max(0, S.surge - dt);
     if (align) {
-      const a = 1 - Math.exp(-6 * dt);
-      S.yaw += angle(S.yaw, align.yaw) * a; S.pitch += (align.pitch - S.pitch) * a;
+      const a = 1 - Math.exp(-3.2 * dt), round = Math.abs(angle(S.yaw, align.yaw));
+      // turning right round, look down from above meanwhile, so the camera does not swing through the block
+      const most = m => v => Math.max(-m * dt, Math.min(m * dt, v));    // never faster than this, in radians a second
+      S.yaw += most(2.6)(angle(S.yaw, align.yaw) * a); S.pitch += most(1.8)(((align.over && round > 1 ? 1.25 : align.pitch) - S.pitch) * a);
       if ((align.t -= dt) <= 0) align = null;
     }
     if (S.cling) { S.vel.set(0, 0, 0); S.spent = false; }

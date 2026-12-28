@@ -5,6 +5,7 @@ import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
 import {createMinimap} from './minimap.js';
+import {createPose} from './pose.js';
 import {createAutoplay} from './autoplay.js';
 import {icons,show} from './icons.js';
 import {createMovement,R,G} from './movement.js';
@@ -73,7 +74,7 @@ colliders.push(...dragon.parts);
 const hero=new THREE.Group();scene.add(hero);
 const body=new THREE.Group();hero.add(body);
 const wraith=createWraith(wraithModel);body.add(wraith.group);
-const shards=createShards(scene),moved=V(),wasAt=V();
+const shards=createShards(scene),animate=createPose(hero,body,wraith);
 
 /* blink target visuals */
 const dagger=wraith.thrown;scene.add(dagger);
@@ -259,10 +260,14 @@ const tag3d=document.createElement('div');tag3d.className='hud wp';document.body
 const goalTag=document.createElement('div');goalTag.className='hud wp goal';document.body.insertBefore(goalTag,$('start'));
 const minimap=level.tasks&&createMinimap($('map'),colliders);
 if(minimap)$('map').style.display='block';
-const camUp=V(0,1,0),pose=new THREE.Quaternion(),basisM=new THREE.Matrix4();
+const camUp=V(0,1,0),camOff=V(),camQ=new THREE.Quaternion();
+// eased so that nothing about the view changes all at once while climbing
+let camDist=8.5,camNear=20,camRate=30,camFresh=true;
+const ease=(rate,dt)=>1-Math.exp(-rate*dt);
 const onWall=()=>!!S.ground&&Math.abs(S.up.y)<.5;
 function placeCamera(real){
   let pos,q,fov=70;
+  if(aiming||dart)camFresh=true;
   if(aiming){
     const g=godPose();pos=g.pos;fov=60;
     q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos,g.look,V(0,1,0)));
@@ -275,13 +280,21 @@ function placeCamera(real){
   }else{
     const f=lookDir(),right=V(-Math.cos(S.yaw),0,Math.sin(S.yaw));
     // the camera hangs off the surface you are on, so under a ceiling it is below you
-    camUp.lerp(S.up,1-Math.exp(-6*real)).normalize();
+    camUp.lerp(S.up,ease(3,real)).normalize();
     const pivot=P.clone().addScaledVector(camUp,1.8).addScaledVector(right,.9);
     const reach=pivot.clone().sub(P),len=reach.length(),blocked=cast(P,reach.normalize(),len+.3);
     if(blocked)pivot.copy(P).addScaledVector(reach,Math.max(0,blocked.distance-.3));
-    const back=f.clone().negate(),dist=onWall()?11:8.5,hit=cast(pivot,back,dist);
-    pos=pivot.addScaledVector(back,hit?Math.max(1,hit.distance-.4):dist);
+    camDist+=((onWall()?11:8.5)-camDist)*ease(2,real);
+    const back=f.clone().negate(),hit=cast(pivot,back,camDist),room=hit?Math.max(1,hit.distance-.4):camDist;
+    camNear=camFresh?room:camNear+(room-camNear)*ease(room<camNear?12:2.5,real); // in quickly, out slowly
+    pos=pivot.addScaledVector(back,Math.min(camNear,camDist));
     q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,pos.clone().add(f),V(0,1,0)));
+    // follow the player exactly, but let the view's angle and distance lag while you turn a corner
+    const want=S.turning>0?5:30;
+    camRate=want<camRate?want:camRate+(want-camRate)*ease(2,real);
+    if(camFresh){camOff.copy(pos).sub(P);camQ.copy(q);camFresh=false}
+    else{camOff.lerp(pos.clone().sub(P),ease(camRate,real));camQ.slerp(q,ease(camRate,real))}
+    pos=P.clone().add(camOff);q=camQ.clone();
   }
   if(blend){
     blend.t+=real/.28;const u=Math.min(1,blend.t),e=u*u*(3-2*u);
@@ -291,23 +304,7 @@ function placeCamera(real){
   scene.fog.near=aiming?150:80;
 }
 function updateView(real){
-  hero.position.copy(P);
-  // stand on whatever you are on, facing the way you travel; turning from one to the next is eased
-  if(S.ground&&!onBeast(S.ground)){
-    const up=S.up,fwd=S.face;
-    pose.setFromRotationMatrix(basisM.makeBasis(up.clone().cross(fwd).normalize(),up,fwd));
-  }else pose.setFromAxisAngle(V(0,1,0),Math.hypot(vel.x,vel.z)>1.5?Math.atan2(vel.x,vel.z):S.yaw);
-  hero.quaternion.slerp(pose,1-Math.exp(-14*real));
-  // how much of a slope you are on decides how flat the cloak lies: none on level ground, all on a wall
-  const hug=S.ground&&!onBeast(S.ground)?THREE.MathUtils.smoothstep(1-S.up.y,.02,.3):0;
-  // in the air the lean follows your speed, so that leaping, surging and gliding run into one another
-  const lean=S.ground?Math.min(vel.length()*.016,.2)*(1-hug):.3+.7*THREE.MathUtils.clamp((Math.hypot(vel.x,vel.z)-2)/12,0,1);
-  body.rotation.x+=(lean-body.rotation.x)*(1-Math.exp(-8*real)); // spread out and draw in gradually
-  body.position.y=S.ground?Math.sin(elapsed*2.6)*.04+.04:0;
-  // how the body is moving, measured, so that walls and the dragon's back count too
-  moved.copy(P).sub(wasAt).divideScalar(Math.max(real,.001));wasAt.copy(P);if(moved.length()>60)moved.set(0,0,0);
-  wraith.update(real,{velocity:S.ground&&onBeast(S.ground)||S.cling?vel:moved,attack:atkT,throwing:!!dart,
-    surface:{on:hug,foot:P.clone().addScaledVector(S.up,-R),up:S.up,heading:S.face,under:M.surface}});
+  animate(real,{S,surface:M.surface,riding:!!S.ground&&onBeast(S.ground),attack:atkT,throwing:!!dart});
   shards.update(real);
   placeCamera(real);
   sky.position.copy(camera.position);
