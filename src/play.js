@@ -5,7 +5,7 @@ import {addAtmosphere} from './stage.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createDebug} from './debug.js';
 import {createMinimap} from './minimap.js';
-import {createPose} from './pose.js';
+import {createBody} from './body.js';
 import {createAutoplay} from './autoplay.js';
 import {icons,show} from './icons.js';
 import {createMovement,R,G} from './movement.js';
@@ -74,7 +74,7 @@ colliders.push(...dragon.parts);
 const hero=new THREE.Group();scene.add(hero);
 const body=new THREE.Group();hero.add(body);
 const wraith=createWraith(wraithModel);body.add(wraith.group);
-const shards=createShards(scene),animate=createPose(hero,body,wraith);
+const shards=createShards(scene),animate=createBody(hero,body,wraith);
 
 /* blink target visuals */
 const dagger=wraith.thrown;scene.add(dagger);

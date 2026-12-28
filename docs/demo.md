@@ -48,13 +48,13 @@ Time runs at `SLOW` (0.25) while aiming or while a dagger is in flight. Input, c
 | Floating | `hang` | No gravity for 1 s after a blink into open air |
 | Falling | `vel` | Normal gravity |
 
-On a slope or wall the cloak lies along the surface (`createCrawl` in `src/motion.js`). Going over an edge, if the face beyond is shorter than `LIE` and is not a level top, you fall instead.
+On a slope or wall the cloak lies along the surface (`src/cloak-trail.js`, following the upper body in `src/body.js`). Going over an edge, if the face beyond is shorter than `LIE` and is not a level top, you fall instead.
 
 Every inner corner is treated as a quarter circle of radius `FILLET` (`field` in `src/movement.js`), so a sharp corner and a curved ramp walk the same. Walking, falling, gliding, blink arrival and the cloak all use that one surface. The cloak keeps a clear space (`HOVER`) from the surface.
 
 Climbing (`CLIMB`) and crossing a corner (`CORNER`) are slower than running, so they can be followed; outer edges are rounded by `EDGE`. You cannot rest on a corner: you are eased off it, on if you were well into it, back if you had barely started. 
 
-The camera is independent of the movement: its yaw and pitch change only when the player moves the view. They are measured in a frame (`S.frame`) that tips with the surface you are on, so forward is always forward on screen: up a wall, over the top and head first down the far side. Going down a wall the view is upside down compared with the world, which is the price of never turning round. The pose is in `src/pose.js`, shared by the game and the wraith's page, which has a button for each kind of corner (`src/view/climbs.js`).
+The camera is independent of the movement: its yaw and pitch change only when the player moves the view. They are measured in a frame (`S.frame`) that tips with the surface you are on, so forward is always forward on screen: up a wall, over the top and head first down the far side. Going down a wall the view is upside down compared with the world, which is the price of never turning round. The pose is in `src/body.js`, shared by the game and the wraith's page, which has a button for each kind of corner (`src/view/climbs.js`).
 
 On a wall, W is up and A/D sideways. A key held while turning onto a new surface keeps you going the same way until the keys change (or, on the flat, the view is moved).
 

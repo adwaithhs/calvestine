@@ -4,7 +4,7 @@ import wraithGLB from '../../assets/models/wraith.glb';
 import {createWraith} from '../hero.js';
 import {createShards} from '../motion.js';
 import {createMovement} from '../movement.js';
-import {createPose} from '../pose.js';
+import {createBody} from '../body.js';
 import {climbs} from './climbs.js';
 import {createStills} from './stills.js';
 import {load} from '../load.js';
@@ -14,7 +14,7 @@ const stage = createStage({distance: 5.5, height: .3});
 const wraith = createWraith(await load(wraithGLB));
 const hero = new THREE.Group(), lean = new THREE.Group();
 stage.scene.add(hero); hero.add(lean); lean.add(wraith.group);
-const animate = createPose(hero, lean, wraith);
+const animate = createBody(hero, lean, wraith);
 const shards = createShards(stage.scene), velocity = new THREE.Vector3(), home = new THREE.Vector3(0, .3, 0), at = new THREE.Vector3();
 
 let want = [0, 0, 0], attack = 0, away = 0, climb = null;
