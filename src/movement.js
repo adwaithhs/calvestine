@@ -214,7 +214,10 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     const q = worldQ(f.mesh), l = S.up.clone().applyQuaternion(q.clone().invert());
     const axis = Math.abs(l.x) > Math.abs(l.y) ? (Math.abs(l.x) > Math.abs(l.z) ? 'x' : 'z') : (Math.abs(l.y) > Math.abs(l.z) ? 'y' : 'z');
     const face = V(); face[axis] = Math.sign(l[axis]); face.applyQuaternion(q);
-    if (f.inner && S.up.y > .5) face.copy(UP);                        // only brushing the foot of a wall: stay down
+    if (f.inner && S.up.y > .5) {
+      if (face.y > .5 && face.y < .99) return;                        // a slope is ground like any other
+      face.copy(UP);                                                  // only brushing the foot of a wall: stay down
+    }
     const off = S.up.angleTo(face);
     if (off < .06) return;
     const across = face.clone().projectOnPlane(S.up).normalize().multiplyScalar(f.inner ? -1 : 1);

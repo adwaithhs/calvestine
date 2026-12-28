@@ -6,6 +6,7 @@ import {createShards} from '../motion.js';
 import {createMovement} from '../movement.js';
 import {createPose} from '../pose.js';
 import {climbs} from './climbs.js';
+import {createStills} from './stills.js';
 import {load} from '../load.js';
 import {createStage} from './stage.js';
 
@@ -36,14 +37,57 @@ function begin(make) {
     stage.scene.add(climb.scenery);
   };
 }
-stage.row('Move', [['stand', stand([0, 0, 0])], ['run', stand([0, 0, 11])], ['rise', stand([0, 9, 0])], ['fall', stand([0, -14, 0])]]);
-stage.row('Climb', climbs.map(([name, make]) => [name, begin(make)]));
-stage.row('Act', [['strike', () => attack = .3], ['blink', () => { shards.burst(hero.position, false); away = .35; }]]);
+// two separate modes: things in motion, and still poses
+let still = null, pose = null, where = .3, turned = 0, rest = false;
+const motionRows = [], stillRows = [];
+function mode(toStill) {
+  for (const row of motionRows) row.hidden = toStill;
+  for (const row of stillRows) row.hidden = !toStill;
+  attack = away = 0;
+  if (toStill) { stand([0, 0, 0])(); choose(still?.name || stills.names[0]); }
+  else if (still) {
+    stage.scene.remove(still.scenery); pose = null;
+    hero.position.set(0, 0, 0); hero.quaternion.identity(); lean.rotation.set(0, 0, 0); lean.position.set(0, 0, 0);
+    animate.reset(); stage.follow(home); stage.setZoom(1);
+  }
+}
+stage.row('Mode', [['motion', () => mode(false)], ['still', () => mode(true)]]);
+
+motionRows.push(stage.row('Move', [['stand', stand([0, 0, 0])], ['run', stand([0, 0, 11])], ['rise', stand([0, 9, 0])], ['fall', stand([0, -14, 0])]]),
+  stage.row('Climb', climbs.map(([name, make]) => [name, begin(make)])),
+  stage.row('Act', [['strike', () => attack = .3], ['blink', () => { shards.burst(hero.position, false); away = .35; }]]));
+
+const stills = createStills(createMovement);
+function choose(name) {
+  if (still) stage.scene.remove(still.scenery); else stage.setZoom(2.4);
+  still = {name, ...stills.open(name)};
+  stage.scene.add(still.scenery);
+  place();
+  stage.follow(at.copy(hero.position));
+}
+function place() {
+  note.textContent = still.show(where, turned, rest);
+  pose = {S: still.M.S, surface: still.M.surface, still: true};
+  animate(0, pose);
+  stage.follow(at.copy(hero.position));
+}
+stillRows.push(stage.row('Shape', stills.names.map(name => [name, () => choose(name)])));
+const slider = Object.assign(document.createElement('input'), {type: 'range', min: 0, max: 1, step: .005, value: where});
+slider.oninput = () => { where = +slider.value; place(); };
+const note = document.createElement('span');
+const whereRow = stage.row('Where', []);
+whereRow.append(slider, note);
+stillRows.push(whereRow,
+  stage.row('Face', [['turn left', () => { turned += Math.PI / 4; place(); }], ['turn right', () => { turned -= Math.PI / 4; place(); }],
+    ['ahead', () => { turned = 0; place(); }]]),
+  stage.row('If you let go', [['off', b => { rest = !rest; b.textContent = rest ? 'on' : 'off'; place(); }]]));
+for (const row of stillRows) row.hidden = true;
 
 stage.start(dt => {
   attack = Math.max(0, attack - dt);
   if (away && (away = Math.max(0, away - dt)) === 0) shards.burst(hero.position, true);
   wraith.group.visible = !away;
+  if (pose) return;                        // nothing moves
   if (climb) {
     if (dt > 0) { climb.step(dt); animate(dt, {S: climb.M.S, surface: climb.M.surface, attack}); }
     stage.follow(at.copy(hero.position));

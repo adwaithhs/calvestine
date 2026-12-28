@@ -6,8 +6,7 @@ const material = new THREE.MeshLambertMaterial({color: 0x8c7b87, flatShading: tr
 const lines = new THREE.LineBasicMaterial({color: 0x2a2233});
 
 // blocks: [width, height, depth, x, y, z, tilt]. keys: [right, forward, seconds]
-function scene(blocks, start, keys, first = []) {
-  return createMovement => {
+export function build(blocks) {
     const scenery = new THREE.Group(), colliders = blocks.map(([w, h, d, x, y, z, tilt = 0]) => {
       const geo = new THREE.BoxGeometry(w, h, d), mesh = new THREE.Mesh(geo, material);
       mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lines));
@@ -16,6 +15,12 @@ function scene(blocks, start, keys, first = []) {
       scenery.add(mesh);
       return mesh;
     });
+    return {scenery, colliders};
+}
+
+function scene(blocks, start, keys, first = []) {
+  return createMovement => {
+    const {scenery, colliders} = build(blocks);
     const M = createMovement(colliders);
     let queue, left = 0, key;
     const reset = () => { M.reset(new THREE.Vector3(...start), 0); queue = [...first]; left = 0; };

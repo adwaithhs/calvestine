@@ -14,7 +14,8 @@ export function createPose(hero, lean, wraith) {
 
   // S: the movement state. riding: standing on the dragon. surface(point): the surface under a point.
   let fresh = true;
-  function update(dt, {S, surface, riding = false, attack = 0, throwing = false}) {
+  function update(dt, {S, surface, riding = false, attack = 0, throwing = false, still = false}) {
+    if (still) reset();               // a still pose: taken up at once, owing nothing to what came before
     // moved in one leap (a blink, or a new scene): take up the new place at once, cloak and all
     if (!fresh && S.P.distanceTo(wasAt) > Math.max(1.5, 45 * dt)) reset();
     const starting = fresh; fresh = false;
@@ -41,13 +42,13 @@ export function createPose(hero, lean, wraith) {
     const hug = on ? THREE.MathUtils.smoothstep(1 - S.up.y, .02, .3) : 0;
     // in the air the lean follows your speed, so that leaping, surging and gliding run into one another
     const tilt = S.ground ? Math.min(S.vel.length() * .016, .2) * (1 - hug) : .3 + .7 * THREE.MathUtils.clamp((speed - 2) / 12, 0, 1);
-    lean.rotation.x += (tilt - lean.rotation.x) * (1 - Math.exp(-8 * dt));
-    lean.position.y = S.ground ? Math.sin(time * 2.6) * .04 + .04 : 0;
+    lean.rotation.x += (tilt - lean.rotation.x) * (starting ? 1 : 1 - Math.exp(-8 * dt));
+    lean.position.y = S.ground ? (still ? .04 : Math.sin(time * 2.6) * .04 + .04) : 0;
 
     // how the body is moving, measured, so that walls and the dragon's back count too
     moved.copy(S.P).sub(wasAt).divideScalar(Math.max(dt, .001)); wasAt.copy(S.P);
     wraith.update(dt, {velocity: riding || S.cling ? S.vel : moved, attack, throwing,
-      surface: {on: hug, foot: foot.copy(S.P).addScaledVector(S.up, -R), up: S.up, heading, under: surface}});
+      surface: {on: hug, foot: foot.copy(S.P).addScaledVector(S.up, -R), up: S.up, heading, under: surface, still}});
   }
   function reset() { fresh = true; wraith.reset(); }
   update.reset = reset;

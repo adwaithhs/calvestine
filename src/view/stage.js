@@ -41,6 +41,7 @@ export function createStage({distance, height = 0}) {
       div.append(b);
     }
     bar.append(div);
+    return div;
   }
   let speed = 1;
   row('View', [['front', () => look(0, .15, 1)], ['side', () => look(1, .15, 0)], ['back', () => look(0, .15, -1)],

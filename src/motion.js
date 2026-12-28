@@ -64,7 +64,7 @@ export function createCloth(body) {
       o.geometry.computeVertexNormals();
     }
   }
-  sway.reset = () => { drag.reset(); lift.reset(); speed = 0; };
+  sway.reset = () => { drag.reset(); lift.reset(); speed = 0; phaseNow = 0; };
   return sway;
 }
 
@@ -157,7 +157,7 @@ export function createCrawl(cloak, floor) {
   }
 
   // foot: the point under the body. under(point, like) finds the surface there. heading: the way you face.
-  function update(dt, {on, foot, up, heading, under}) {
+  function update(dt, {on, foot, up, heading, under, still}) {
     amount += ((on || 0) - amount) * (1 - Math.exp(-7 * dt));
     phase += dt * 6;
     if (!on) {
@@ -166,6 +166,12 @@ export function createCrawl(cloak, floor) {
       if (amount < .02) fresh = true;
       return;
     }
+    // a still pose has no history: the trail is laid out from scratch, and gone over until it settles
+    if (still) { amount = on; fresh = true; phase = 0; }
+    for (let pass = still ? 5 : 1; pass > 0; pass--) { lay(foot, up, heading, under); fresh = false; }
+  }
+
+  function lay(foot, up, heading, under) {
     chain[0].p.copy(foot); chain[0].n.copy(up);
     for (let i = 1; i < LINKS; i++) {
       const link = chain[i], before = chain[i - 1];
@@ -186,7 +192,6 @@ export function createCrawl(cloak, floor) {
       const s = under(link.p);
       if (s) { link.p.copy(s.at); link.n.copy(s.n); } else link.n.copy(before.n);
     }
-    fresh = false;
   }
 
   // the chain as the cloak sees it; call once the body is placed for this frame

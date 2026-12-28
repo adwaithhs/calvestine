@@ -9,7 +9,8 @@ html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:non
 canvas{display:block;touch-action:none}
 header{position:fixed;left:12px;top:10px;text-shadow:0 1px 3px #000} header a{color:#7df;margin-right:10px} header b{font-size:15px}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:#0008}
-#bar.closed div{display:none} #hide{margin:2px 0}
+#bar.closed div,#bar div[hidden]{display:none} #hide{margin:2px 0}
+#bar input[type=range]{width:min(320px,60vw);min-height:36px}
 #bar div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 button{font:inherit;color:#fff;background:#ffffff1f;border:1px solid #fff6;border-radius:6px;padding:4px 12px;min-height:36px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:#fff3}
 .icon{width:1.2em;height:1.2em;fill:currentColor;vertical-align:-.25em}

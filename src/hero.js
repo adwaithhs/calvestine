@@ -96,6 +96,7 @@ export function createWraith(gltf) {
 
   // surface: {on: 0..1, foot, up, heading, under} while standing on something that the cloak should hug
   function update(real, {velocity, attack, throwing, surface = {on: 0}}) {
+    if (surface.still) { sway.reset(); lag.reset(); time = 0; }
     crawl.update(real, surface);
     inner.position.y = height + HOVER - crawl.dip * inner.scale.y * crawl.amount;
     if (crawl.amount > .001) crawl.place();
