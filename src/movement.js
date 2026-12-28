@@ -29,17 +29,37 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   const S = {P: V(), vel: V(), up: V(0, 1, 0), face: V(0, 0, 1), yaw: 0, pitch: .15, ground: null, groundLocal: V(),
     cling: null, hang: 0, gliding: false, surge: 0, spent: false, turning: 0,
     last: V(0, 0, 1),        // the way you last moved
-    ahead: V(0, 0, 1)};       // which way the forward key leads: carried with you over corners
-  let latch = null, basisUp = V(0, 1, 0), align = null, settled = null, turned = 'inner';
+    // The view: yaw and pitch are only ever changed by the player, and are measured in this frame, which tips with
+    // the surface you are on and does nothing else. The camera and the movement keys both read it.
+    frame: new THREE.Quaternion()};
+  let settled = null, turned = 'inner';
   let push = null, dropped = null;      // a surge building up; the edge you have just walked off
 
   function reset(at, yaw = 0) {
-    S.P.copy(at); S.yaw = yaw; S.pitch = .15; S.vel.set(0, 0, 0); S.face.set(Math.sin(yaw), 0, Math.cos(yaw));
-    S.ahead.copy(S.face); S.last.copy(S.face); S.turning = 0;
+    S.P.copy(at); setHeading(yaw); S.pitch = .15; S.vel.set(0, 0, 0); S.face.set(Math.sin(yaw), 0, Math.cos(yaw));
+    S.last.copy(S.face); S.turning = 0;
     leave(); S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
-    latch = align = push = dropped = null;
+    push = dropped = null;
   }
-  function leave() { S.ground = null; settled = null; S.up.copy(UP); basisUp.copy(UP); }
+  function leave() { S.ground = null; settled = null; S.up.copy(UP); }
+
+  /* ---- the view's frame ---- */
+  const ahead = () => V(Math.sin(S.yaw), 0, Math.cos(S.yaw));       // within the frame
+  // tip the frame, by the shortest way, to stand on what you stand on; in the air, back to level
+  function orient() {
+    const now = V(0, 1, 0).applyQuaternion(S.frame), to = isBox(S.ground) ? S.up : UP;
+    const q = now.dot(to) < -.999
+      ? new THREE.Quaternion().setFromAxisAngle(ahead().applyQuaternion(S.frame), Math.PI)   // right over: roll, keeping forward
+      : turn(now, to);
+    S.frame.premultiply(q).normalize();
+  }
+  // which way the view faces, as a compass heading; looking up or down a wall, that is towards or away from it
+  function heading() {
+    const f = ahead().applyQuaternion(S.frame);
+    if (Math.abs(f.y) > .7) f.copy(V(0, 1, 0).applyQuaternion(S.frame)).multiplyScalar(-Math.sign(f.y));
+    return Math.atan2(f.x, f.z);
+  }
+  function setHeading(a) { S.frame.identity(); S.yaw = a; }
 
   // closest point of a box, and the way out of it from there
   function contact(m, point) {
@@ -103,73 +123,45 @@ export function createMovement(colliders, {on = () => {}} = {}) {
   function tip(n) {
     const q = turn(S.up, n);
     if (S.up.dot(n) < .9999) S.turning = .15;
-    S.vel.applyQuaternion(q); S.face.applyQuaternion(q); S.ahead.applyQuaternion(q); S.last.applyQuaternion(q); S.up.copy(n);
+    S.vel.applyQuaternion(q); S.face.applyQuaternion(q); S.last.applyQuaternion(q); S.up.copy(n);
   }
 
   /* ---- steering ---- */
-  // forward and right on the current surface, as seen by the player: on a wall, forward is up
-  function basis() {
-    const right = () => V(Math.sin(S.yaw), 0, Math.cos(S.yaw)).cross(UP);
-    if (!S.ground) { const f = V(Math.sin(S.yaw), 0, Math.cos(S.yaw)); return {f, r: right()}; }
-    // on the flat, forward is where you are looking (but not while the view is still coming round for you)
-    if (S.up.y > .5 && !latch && !align) S.ahead.set(Math.sin(S.yaw), 0, Math.cos(S.yaw)).projectOnPlane(S.up).normalize();
-    // on a wall, left and right are the screen's, and forward carries on up or down, whichever you were doing
-    if (Math.abs(S.up.y) <= .5) {
-      const f = V(0, S.ahead.y < -.2 ? -1 : 1, 0).projectOnPlane(S.up).normalize();
-      return {f, r: UP.clone().cross(S.up).normalize()};
-    }
-    const f = S.ahead.clone().projectOnPlane(S.up).normalize();
-    const r = S.up.y > .5 && !latch && !align ? right().projectOnPlane(S.up).normalize() : f.clone().cross(S.up).normalize();
-    return {f, r};
-  }
-  // the direction being asked for, with length up to 1. Just after turning onto a new surface, keep going the way
-  // you were going until the keys or the view change.
+  // the direction being asked for, with length up to 1: forward and right are the screen's, on any surface
   function steer(input) {
     const mag = Math.min(1, Math.hypot(input.x, input.y));
-    if (latch && (mag < .1 || Math.hypot(input.x - latch.x, input.y - latch.y) > .35)) latch = null;
-    if (latch) return S.face.clone().multiplyScalar(mag);
-    basisUp.copy(S.up);
-    const {f, r} = basis();
-    const d = f.multiplyScalar(input.y).addScaledVector(r, input.x);
-    return mag < .01 ? d.set(0, 0, 0) : d.setLength(mag);
+    if (mag < .01) return V();
+    orient();
+    const f = ahead(), r = f.clone().cross(UP);
+    return f.multiplyScalar(input.y).addScaledVector(r, input.x).applyQuaternion(S.frame).setLength(mag);
   }
-  const hold = input => { latch = {x: input.x, y: input.y}; };
-  // the player moved the view. On the flat that steers you; on a wall forward is not set by the view, so a held
-  // key carries on the way you were going
-  function look() { align = null; if (!(S.ground && Math.abs(S.up.y) < .5)) latch = null; }
 
   /* ---- getting onto and off surfaces ---- */
-  // the face you are properly on has changed (not just rounding an edge): report it and help the camera
+  // the face you are properly on has changed (not just rounding an edge): report it
   function settle(mesh, n) {
     const local = n.clone().applyQuaternion(worldQ(mesh).invert());
     if (Math.max(Math.abs(local.x), Math.abs(local.y), Math.abs(local.z)) < .999) return;
     const kind = kindOf(n), was = settled;
-    if (was && was.n.dot(n) > .9) { settled = {kind, n: n.clone()}; return; }
     settled = {kind, n: n.clone()};
+    if (was && was.n.dot(n) > .9) return;
     if (kind === 'ceiling') on('ceiling');
-    if (was) {
-      const walked = was.kind === 'floor' || was.kind === 'slope', onFeet = kind === 'floor' || kind === 'slope';
-      if (walked && kind === 'wall') on(turned === 'inner' ? 'climb' : 'roofToWall');
-      if (was.kind === 'wall' && onFeet && turned === 'outer') on('wallToRoof');
-      if (was.kind === 'wall' && kind === 'wall') on('adjacentWall');
-    }
-    const facing = Math.atan2(S.face.x, S.face.z), away = Math.abs(angle(S.yaw, facing)) > 1.6;
-    if (kind === 'wall') align = {yaw: Math.atan2(-n.x, -n.z), pitch: S.face.y < -.5 ? .6 : -.1, over: S.face.y < -.5, t: 2.2};
-    else if (kind === 'ceiling') align = {yaw: flat(S.face).lengthSq() > .1 ? facing : S.yaw, pitch: -.45, t: 2.2};
-    else if (was?.kind === 'wall' || was?.kind === 'ceiling') align = {yaw: away ? facing : S.yaw, pitch: .15, t: 2.2};
+    if (!was) return;
+    const walked = was.kind === 'floor' || was.kind === 'slope', onFeet = kind === 'floor' || kind === 'slope';
+    if (walked && kind === 'wall') on(turned === 'inner' ? 'climb' : 'roofToWall');
+    if (was.kind === 'wall' && onFeet && turned === 'outer') on('wallToRoof');
+    if (was.kind === 'wall' && kind === 'wall') on('adjacentWall');
   }
 
   // arrive on a box from the air: keep heading the way you were flying, bent onto the surface
-  function attach(mesh, n, input = {x: 0, y: 0}) {
-    const flight = flat(S.vel), speed = Math.min(GLIDE.speed, flight.length());
-    const ahead = flight.lengthSq() > .5 ? flight.normalize() : V(Math.sin(S.yaw), 0, Math.cos(S.yaw));
-    if (n.y > -.9) ahead.applyQuaternion(turn(UP, n));
-    S.ground = mesh; S.up.copy(n); S.face.copy(ahead).projectOnPlane(n).normalize(); S.ahead.copy(S.face); S.last.copy(S.face);
+  function attach(mesh, n) {
+    const flight = flat(S.vel), speed = Math.min(GLIDE.speed, flight.length()), h = heading();
+    const going = flight.lengthSq() > .5 ? flight.normalize() : V(Math.sin(h), 0, Math.cos(h));
+    if (n.y > -.9) going.applyQuaternion(turn(UP, n));
+    S.ground = mesh; S.up.copy(n); S.face.copy(going).projectOnPlane(n).normalize(); S.last.copy(S.face);
     S.vel.copy(S.face).multiplyScalar(speed);
     S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false; push = dropped = null;
     settled = null; turned = 'inner';
-    if (n.y < .9) hold(input);
-    basisUp.copy(n);
+    orient();
     settle(mesh, n);
   }
 
@@ -192,7 +184,7 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       else S.vel.y = JUMP;
       on('surge');
     }
-    leave(); latch = align = null; S.hang = 0; S.surge = .4; S.gliding = false;
+    leave(); S.hang = 0; S.surge = .4; S.gliding = false;
     if (flat(S.vel).lengthSq() > 1) S.face.copy(flat(S.vel).normalize());
   }
 
@@ -247,18 +239,16 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       // stay on the surface, going round whatever corners it has
       for (let pass = 0; pass < 3; pass++) {
         const f = field(S.P);
-        if (!f || f.d > R + .35 || f.n.dot(S.up) < .3) { leave(); latch = null; return; }
+        if (!f || f.d > R + .35 || f.n.dot(S.up) < .3) { leave(); return; }
         if (f.n.dot(S.up) < .99999) {
           const inward = f.n.dot(S.vel) < 0;
-          if (!inward && f.n.dot(S.up) < .999 && tooNarrow(f.mesh)) { dropped = {mesh: f.mesh, t: .3}; leave(); latch = null; return; }
+          if (!inward && f.n.dot(S.up) < .999 && tooNarrow(f.mesh)) { dropped = {mesh: f.mesh, t: .3}; leave(); return; }
           turned = inward ? 'inner' : 'outer'; tip(f.n);
         }
         S.P.addScaledVector(f.n, THREE.MathUtils.clamp(R - f.d, -.15, .15));
         S.ground = f.mesh;
       }
     }
-    const ontoWall = Math.abs(S.up.y) < .5 && Math.abs(basisUp.y) >= .5;
-    if (!latch && Math.hypot(input.x, input.y) > .1 && (ontoWall || S.up.angleTo(basisUp) > .5)) hold(input);
     settle(S.ground, S.up);
     if (settled?.kind === 'slope' && S.vel.lengthSq() > 4) on('slope');
     S.spent = false;
@@ -304,7 +294,7 @@ export function createMovement(colliders, {on = () => {}} = {}) {
         // and, once you have stopped rising, so does one you are steering into, just as walking into it would
         else if (into <= .5 && (c.n.y > .5 || sticky && into < -1 || S.vel.y <= .5 && dir.dot(c.n) < -.3)) {
           if (S.gliding && c.n.y < .5) on('glideToWall');
-          attach(c.mesh, c.n, input); return;
+          attach(c.mesh, c.n); return;
         } else if (into < 0) S.vel.addScaledVector(c.n, -into);
       }
       for (const m of colliders) {
@@ -338,23 +328,18 @@ export function createMovement(colliders, {on = () => {}} = {}) {
 
   function move(dt, input) {
     S.surge = Math.max(0, S.surge - dt);
-    if (align) {
-      const a = 1 - Math.exp(-3.2 * dt), round = Math.abs(angle(S.yaw, align.yaw));
-      // turning right round, look down from above meanwhile, so the camera does not swing through the block
-      const most = m => v => Math.max(-m * dt, Math.min(m * dt, v));    // never faster than this, in radians a second
-      S.yaw += most(2.6)(angle(S.yaw, align.yaw) * a); S.pitch += most(1.8)(((align.over && round > 1 ? 1.25 : align.pitch) - S.pitch) * a);
-      if ((align.t -= dt) <= 0) align = null;
-    }
     if (S.cling) { S.vel.set(0, 0, 0); S.spent = false; }
     else if (isBox(S.ground)) walk(dt, input);
     else fly(dt, input);
+    orient();
     S.P.x = THREE.MathUtils.clamp(S.P.x, -150, 150); S.P.z = THREE.MathUtils.clamp(S.P.z, -150, 150);
   }
 
   // after a blink: in the air, or on whatever was targeted
   function land(a) {
-    S.vel.set(0, 0, 0); leave(); latch = null; S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
-    S.face.set(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    const h = heading();
+    S.vel.set(0, 0, 0); leave(); setHeading(h); S.cling = null; S.hang = 0; S.gliding = false; S.surge = 0; S.spent = false;
+    S.face.set(Math.sin(h), 0, Math.cos(h));
     if (a.type === 'RIDE') { S.ground = a.mesh; S.groundLocal.copy(a.local); }
     else if (a.type === 'CLING' && !isBox(a.mesh)) S.cling = {mesh: a.mesh, local: a.local.clone()};
     else if (a.type === 'AIR') S.hang = 1;
@@ -362,8 +347,8 @@ export function createMovement(colliders, {on = () => {}} = {}) {
       const face = contact(a.mesh, S.P);
       S.P.copy(face.at).addScaledVector(face.n, R);       // on the face aimed at, then out to the curve if near a corner
       const c = clear(S.P) || {n: face.n, mesh: a.mesh};
+      if (Math.abs(c.n.y) < .5) setHeading(Math.atan2(-c.n.x, -c.n.z));   // arriving on a wall, you face it: forward is up
       attach(c.mesh, c.n);
-      if (c.n.y < .5) align = {yaw: flat(c.n).lengthSq() > .1 ? Math.atan2(-c.n.x, -c.n.z) : S.yaw, pitch: c.n.y < -.5 ? -.45 : -.1, t: .5};
     }
   }
 
@@ -379,5 +364,5 @@ export function createMovement(colliders, {on = () => {}} = {}) {
     return {at, n: f.n};
   }
 
-  return {S, reset, carry, move, jump, look, collide, clear, land, surface};
+  return {S, reset, carry, move, jump, collide, clear, land, surface, heading, setHeading};
 }

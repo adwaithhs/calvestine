@@ -13,7 +13,12 @@ export function createPose(hero, lean, wraith) {
   let time = 0;
 
   // S: the movement state. riding: standing on the dragon. surface(point): the surface under a point.
-  return function update(dt, {S, surface, riding = false, attack = 0, throwing = false}) {
+  let fresh = true;
+  function update(dt, {S, surface, riding = false, attack = 0, throwing = false}) {
+    // moved in one leap (a blink, or a new scene): take up the new place at once, cloak and all
+    if (!fresh && S.P.distanceTo(wasAt) > Math.max(1.5, 45 * dt)) reset();
+    const starting = fresh; fresh = false;
+    if (starting) wasAt.copy(S.P);
     const on = !!S.ground && !riding, speed = Math.hypot(S.vel.x, S.vel.z);
     time += dt;
     hero.position.copy(S.P);
@@ -22,14 +27,15 @@ export function createPose(hero, lean, wraith) {
     const newUp = on ? S.up : UP;
     heading.applyQuaternion(carry.setFromUnitVectors(up, newUp));
     up.copy(newUp);
-    if (on) target.copy(S.face); else if (speed > 1.5) target.set(S.vel.x, 0, S.vel.z); else target.set(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+    if (on) target.copy(S.face); else if (speed > 1.5) target.set(S.vel.x, 0, S.vel.z); else target.set(Math.sin(S.yaw), 0, Math.cos(S.yaw)).applyQuaternion(S.frame);
     target.projectOnPlane(up).normalize();
     heading.projectOnPlane(up);
+    if (starting) heading.copy(target);
     if (heading.lengthSq() < 1e-4) heading.copy(target); else heading.normalize();
     const round = Math.atan2(side.crossVectors(heading, target).dot(up), heading.dot(target));
     heading.applyAxisAngle(up, THREE.MathUtils.clamp(round, -TURN * dt, TURN * dt));
     pose.setFromRotationMatrix(matrix.makeBasis(side.crossVectors(up, heading), up, heading));
-    hero.quaternion.slerp(pose, 1 - Math.exp(-10 * dt));
+    hero.quaternion.slerp(pose, starting ? 1 : 1 - Math.exp(-10 * dt));
 
     // how much of a slope you are on decides how flat the cloak lies: none on level ground, all on a wall
     const hug = on ? THREE.MathUtils.smoothstep(1 - S.up.y, .02, .3) : 0;
@@ -40,8 +46,10 @@ export function createPose(hero, lean, wraith) {
 
     // how the body is moving, measured, so that walls and the dragon's back count too
     moved.copy(S.P).sub(wasAt).divideScalar(Math.max(dt, .001)); wasAt.copy(S.P);
-    if (moved.length() > 60) moved.set(0, 0, 0);
     wraith.update(dt, {velocity: riding || S.cling ? S.vel : moved, attack, throwing,
       surface: {on: hug, foot: foot.copy(S.P).addScaledVector(S.up, -R), up: S.up, heading, under: surface}});
-  };
+  }
+  function reset() { fresh = true; wraith.reset(); }
+  update.reset = reset;
+  return update;
 }

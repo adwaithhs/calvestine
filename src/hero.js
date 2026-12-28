@@ -123,5 +123,7 @@ export function createWraith(gltf) {
       for (const m of materials) { m.transparent = faded; m.opacity = faded ? .18 : 1; m.needsUpdate = true; }
     }
   }
-  return {group, thrown, update};
+  // forget all motion: for when the body is put somewhere else in one go
+  function reset() { crawl.reset(); sway.reset(); lag.reset(); for (const s of slashes) s.trail.length = 0; }
+  return {group, thrown, update, reset};
 }

@@ -113,7 +113,7 @@ const M=createMovement(colliders,{smooth,on:moved_}),S=M.S,{P,vel}=S;
 function reset(){
   M.reset(V(...level.spawn),level.yaw);
   atkT=elapsed=beastT=flash=0;
-  rmb=aiming=won=false;aimMoved=0;held=0;target=dart=blend=null;cursor={x:W/2,y:H/2};god={yaw:S.yaw,tilt:1,dist:55};
+  rmb=aiming=won=false;aimMoved=0;held=0;target=dart=blend=null;cursor={x:W/2,y:H/2};god={yaw:M.heading(),tilt:1,dist:55};
   health=HEALTH;
   moveBeast(0);say('');
 }
@@ -124,7 +124,6 @@ function moveBeast(dt){
 }
 const ray=new THREE.Raycaster();
 function cast(from,dir,far){ray.set(from,dir);ray.far=far;return ray.intersectObjects(colliders,false)[0]}
-const lookDir=()=>V(Math.sin(S.yaw)*Math.cos(S.pitch),-Math.sin(S.pitch),Math.cos(S.yaw)*Math.cos(S.pitch));
 // eases the camera after any sudden change so you can follow it
 function smooth(){blend={t:0,pos:camera.position.clone(),q:camera.quaternion.clone()}}
 
@@ -193,8 +192,8 @@ function arrive(){
   const a=dart.a;dart=null;smooth();
   const from=P.clone(),to=targetPos(a),dir=to.clone().sub(from);
   buzz(22);P.copy(to);flash=.35;trail(from,P);shards.burst(P,true);
-  if(Math.hypot(dir.x,dir.z)>2)S.yaw=Math.atan2(dir.x,dir.z); // keep facing the way you travelled
-  S.yaw+=dlook.yaw;S.pitch=.15+dlook.pitch*.5; // and where you were looking
+  M.setHeading((Math.hypot(dir.x,dir.z)>2?Math.atan2(dir.x,dir.z):M.heading())+dlook.yaw); // face the way you travelled, and looked
+  S.pitch=.15+dlook.pitch*.5; // and where you were looking
   M.land(a);done('blink:'+a.type);
 }
 // Nothing strikes by itself: a blink only takes you there.
@@ -217,7 +216,7 @@ function godPose(){
   return {pos:look.clone().addScaledVector(back,god.dist),look};
 }
 function startAim(){
-  smooth();aiming=true;god={yaw:S.yaw,tilt:1,dist:TOUCH?46:55};aimMoved=0;cursor={x:W/2,y:H*.42};
+  smooth();aiming=true;god={yaw:M.heading(),tilt:1,dist:TOUCH?46:55};aimMoved=0;cursor={x:W/2,y:H*.42};
 }
 function stopAim(){if(aiming)smooth();aiming=false;rmb=false;target=null}
 function release(){
@@ -260,9 +259,10 @@ const tag3d=document.createElement('div');tag3d.className='hud wp';document.body
 const goalTag=document.createElement('div');goalTag.className='hud wp goal';document.body.insertBefore(goalTag,$('start'));
 const minimap=level.tasks&&createMinimap($('map'),colliders);
 if(minimap)$('map').style.display='block';
-const camUp=V(0,1,0),camOff=V(),camQ=new THREE.Quaternion();
-// eased so that nothing about the view changes all at once while climbing
-let camDist=8.5,camNear=20,camRate=30,camFresh=true;
+// The camera depends on where you are, the view's frame (which tips with the surface), and your own yaw and pitch;
+// on nothing else. Only the tipping and the distance are eased.
+const camFrame=new THREE.Quaternion();
+let camDist=8.5,camNear=20,camTilt=0,camFresh=true;
 const ease=(rate,dt)=>1-Math.exp(-rate*dt);
 const onWall=()=>!!S.ground&&Math.abs(S.up.y)<.5;
 function placeCamera(real){
@@ -278,23 +278,22 @@ function placeCamera(real){
     pos=d.clone().addScaledVector(f,-6).add(V(0,3,0));fov=75;
     q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,d.clone().addScaledVector(f,8).add(V(0,1.5,0)),V(0,1,0)));
   }else{
-    const f=lookDir(),right=V(-Math.cos(S.yaw),0,Math.sin(S.yaw));
-    // the camera hangs off the surface you are on, so under a ceiling it is below you
-    camUp.lerp(S.up,ease(3,real)).normalize();
-    const pivot=P.clone().addScaledVector(camUp,1.8).addScaledVector(right,.9);
+    if(camFresh)camFrame.copy(S.frame);
+    else camFrame.rotateTowards(S.frame,Math.min(camFrame.angleTo(S.frame)*ease(8,real),3.5*real));
+    // off the level, look from a little further out from the surface
+    camTilt+=((S.ground&&!onBeast(S.ground)&&S.up.y<.5?.3:0)-camTilt)*ease(2,real);
+    const p=Math.min(1.4,S.pitch+camTilt),sin=Math.sin(S.yaw),cos=Math.cos(S.yaw);
+    const f=V(sin*Math.cos(p),-Math.sin(p),cos*Math.cos(p)).applyQuaternion(camFrame);
+    const right=V(-cos,0,sin).applyQuaternion(camFrame),up=V(0,1,0).applyQuaternion(camFrame);
+    const pivot=P.clone().addScaledVector(up,1.8).addScaledVector(right,.9);
     const reach=pivot.clone().sub(P),len=reach.length(),blocked=cast(P,reach.normalize(),len+.3);
     if(blocked)pivot.copy(P).addScaledVector(reach,Math.max(0,blocked.distance-.3));
     camDist+=((onWall()?11:8.5)-camDist)*ease(2,real);
     const back=f.clone().negate(),hit=cast(pivot,back,camDist),room=hit?Math.max(1,hit.distance-.4):camDist;
     camNear=camFresh?room:camNear+(room-camNear)*ease(room<camNear?12:2.5,real); // in quickly, out slowly
+    camFresh=false;
     pos=pivot.addScaledVector(back,Math.min(camNear,camDist));
-    q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,pos.clone().add(f),V(0,1,0)));
-    // follow the player exactly, but let the view's angle and distance lag while you turn a corner
-    const want=S.turning>0?5:30;
-    camRate=want<camRate?want:camRate+(want-camRate)*ease(2,real);
-    if(camFresh){camOff.copy(pos).sub(P);camQ.copy(q);camFresh=false}
-    else{camOff.lerp(pos.clone().sub(P),ease(camRate,real));camQ.slerp(q,ease(camRate,real))}
-    pos=P.clone().add(camOff);q=camQ.clone();
+    q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos,pos.clone().add(f),up));
   }
   if(blend){
     blend.t+=real/.28;const u=Math.min(1,blend.t),e=u*u*(3-2*u);
@@ -356,7 +355,7 @@ function hud(real,shown,color){
   const goal=next?.[2]?next[2]==='beast'?wpos(beast):V(...next[2]):null;
   pin(tag3d,wpos(beast),icons.diamond,35);
   pin(goalTag,goal,icons.star,0);
-  minimap?.(camera,P,S.yaw,goal,wpos(beast));
+  minimap?.(camera,P,M.heading(),goal,wpos(beast));
 }
 // put a marker over a point in the world, with its distance; hidden when nearer than `near` and in view
 function pin(el,p,icon,near){
@@ -394,7 +393,7 @@ addEventListener('mousemove',e=>{
     aimMoved+=Math.hypot(e.movementX,e.movementY);
   }else{
     if(dart){lookAround(e.movementX*.0022*sens.look,e.movementY*.002*sens.look);return}
-    M.look();S.yaw-=e.movementX*.0022*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+e.movementY*.002*sens.look,-1.35,1.35);
+    S.yaw-=e.movementX*.0022*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+e.movementY*.002*sens.look,-1.35,1.35);
   }
 });
 addEventListener('wheel',e=>{if(aiming)god.dist=THREE.MathUtils.clamp(god.dist+e.deltaY*.04,25,110)});
@@ -463,7 +462,7 @@ addEventListener('pointermove',e=>{
       if(pinch)god.dist=THREE.MathUtils.clamp(god.dist*pinch/d,25,110);pinch=d;
     }else if(aiming){god.yaw-=dx*.008;god.tilt=THREE.MathUtils.clamp(god.tilt+dy*.006,.3,1.45)}
     else if(dart)lookAround(dx*.006*sens.look,dy*.005*sens.look);
-    else{M.look();S.yaw-=dx*.006*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+dy*.005*sens.look,-1.35,1.35)}
+    else{S.yaw-=dx*.006*sens.look;S.pitch=THREE.MathUtils.clamp(S.pitch+dy*.005*sens.look,-1.35,1.35)}
   }
 });
 function lift(e){
@@ -569,5 +568,5 @@ requestAnimationFrame(frame);
 if(location.hash.includes('test'))window.game={get P(){return P},set P(v){M.reset(v,S.yaw)},M,ticked,auto,V,beast,dragon,hero,camera,colliders,
   state:()=>({ground:!!S.ground,beast:onBeast(S.ground),cling:!!S.cling,dart:!!dart,aiming,P:P.toArray().map(x=>+x.toFixed(2)),health}),
   render:()=>renderer.render(scene,camera),key:(c,v)=>keys[c]=v,jump,attack,arrival,launch,pickAt,toScreen,wpos,step:(n,dt=1/60)=>{for(let i=0;i<n;i++)step(dt,dt);updateView(dt);renderer.render(scene,camera)},
-  play:()=>setPlaying(true),frame:n=>{while(n--){auto.advance();step(FIXED*(dart?SLOW:1),FIXED);updateView(FIXED)}renderer.render(scene,camera)},stop:()=>{playing=false},look:(y,p)=>{S.yaw=y;S.pitch=p}};
+  play:()=>setPlaying(true),frame:n=>{while(n--){auto.advance();step(FIXED*(dart?SLOW:1),FIXED);updateView(FIXED)}renderer.render(scene,camera)},stop:()=>{playing=false},look:(y,p)=>{M.setHeading(y);S.pitch=p}};
 }

@@ -22,7 +22,7 @@ function stand(v) {
   return () => {
     want = v;
     if (!climb) return;
-    stage.scene.remove(climb.scenery); climb = null;
+    stage.scene.remove(climb.scenery); climb = null; animate.reset();
     hero.position.set(0, 0, 0); hero.quaternion.identity(); lean.rotation.set(0, 0, 0); lean.position.set(0, 0, 0);
     stage.follow(home); stage.setZoom(1);
   };
@@ -32,6 +32,7 @@ function begin(make) {
   return () => {
     if (climb) stage.scene.remove(climb.scenery); else { stage.follow(at.copy(home).setY(1)); stage.setZoom(2.4); }
     climb = make(createMovement);
+    animate.reset();
     stage.scene.add(climb.scenery);
   };
 }

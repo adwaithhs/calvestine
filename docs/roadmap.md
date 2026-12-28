@@ -24,6 +24,7 @@ Decided: the wraith has no legs to speak of, the cloak is the body. Walking into
 - [x] Edges with too little beyond them to lie on (thin slopes and slabs) are walked off
 - [x] Corners walk like a quarter-circle ramp; the cloak follows the surface's angle without touching it
 - [x] Slower climbing and corners, calmer camera, no resting on a corner, no cloak folding in turns, every corner on the wraith's page
+- [x] Camera independent of movement: tips with the surface, never turns by itself; no cloak stretch after a blink or a jump in position
 - [ ] Owner: try the controls and say what feels wrong
 - [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide
 - [ ] Blink and attack animation

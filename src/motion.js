@@ -9,7 +9,7 @@ const V = () => new THREE.Vector3();
 // a damped spring following a target vector: overshoots a little, then settles
 function spring(k, damping) {
   const x = V(), v = V(), a = V();
-  return (goal, dt) => {
+  const step = (goal, dt) => {
     for (let n = Math.ceil(dt / .008); n > 0; n--) {
       const h = dt / Math.ceil(dt / .008);
       v.addScaledVector(a.subVectors(goal, x).multiplyScalar(k).addScaledVector(v, -damping), h);
@@ -17,6 +17,8 @@ function spring(k, damping) {
     }
     return x;
   };
+  step.reset = () => { x.set(0, 0, 0); v.set(0, 0, 0); };
+  return step;
 }
 
 export function createCloth(body) {
@@ -33,7 +35,7 @@ export function createCloth(body) {
 
   // vel is in the body's own space, in world units per second
   // hug: {amount, spine} lays the lower cloak along a surface (see createCrawl)
-  return function sway(vel, dt, hug) {
+  function sway(vel, dt, hug) {
     const d = drag(goal.set(vel.x, 0, vel.z).multiplyScalar(-.085).clampLength(0, 1.25), dt);
     // falling lifts and spreads the hem; rising draws it in
     const f = lift(up.set(0, THREE.MathUtils.clamp(-vel.y * .035, -.25, .85), 0), dt).y;
@@ -61,13 +63,17 @@ export function createCloth(body) {
       p.needsUpdate = true;
       o.geometry.computeVertexNormals();
     }
-  };
+  }
+  sway.reset = () => { drag.reset(); lift.reset(); speed = 0; };
+  return sway;
 }
 
 // the daggers trail behind the body and catch up
 export function createLag() {
   const s = spring(40, 7.5), goal = V();
-  return (vel, dt) => s(goal.copy(vel).multiplyScalar(-.075).clampLength(0, 1.1), dt);
+  const lag = (vel, dt) => s(goal.copy(vel).multiplyScalar(-.075).clampLength(0, 1.1), dt);
+  lag.reset = s.reset;
+  return lag;
 }
 
 // Blinking: the wraith breaks into shards where it leaves, and gathers from shards where it arrives.
@@ -154,7 +160,12 @@ export function createCrawl(cloak, floor) {
   function update(dt, {on, foot, up, heading, under}) {
     amount += ((on || 0) - amount) * (1 - Math.exp(-7 * dt));
     phase += dt * 6;
-    if (!on) { if (amount < .02) fresh = true; return; }
+    if (!on) {
+      // letting go: the trail comes along with the body while it fades, so it is not left behind on the surface
+      if (foot) { step.subVectors(foot, chain[0].p); for (const link of chain) link.p.add(step); }
+      if (amount < .02) fresh = true;
+      return;
+    }
     chain[0].p.copy(foot); chain[0].n.copy(up);
     for (let i = 1; i < LINKS; i++) {
       const link = chain[i], before = chain[i - 1];
@@ -188,5 +199,6 @@ export function createCrawl(cloak, floor) {
       local[i].n.copy(link.n).applyQuaternion(inverse);
     });
   }
-  return {update, place, spine, dip, get amount() { return amount; }};
+  const reset = () => { amount = 0; fresh = true; };
+  return {update, reset, place, spine, dip, get amount() { return amount; }};
 }

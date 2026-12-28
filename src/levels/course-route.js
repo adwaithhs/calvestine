@@ -12,18 +12,17 @@ export function* route(bot) {
   const wait = secs => until(() => false, 0, 0, false, secs);
   // turn the view (and so which way is forward) a little at a time
   function* face(yaw, pitch = .2) {
-    bot.M.look();
-    for (let i = 0; i < 40 && Math.abs(angle(yaw - S.yaw)) > .02; i++) {
-      S.yaw += angle(yaw - S.yaw) * .16; S.pitch += (pitch - S.pitch) * .16; hold(); yield;
+    for (let i = 0; i < 40 && Math.abs(angle(yaw - bot.M.heading())) > .02; i++) {
+      S.yaw += angle(yaw - bot.M.heading()) * .16; S.pitch += (pitch - S.pitch) * .16; hold(); yield;
     }
-    S.yaw = yaw;
+    S.yaw += angle(yaw - bot.M.heading());
   }
   function* walkTo(x, z, secs = 8) {
     const to = () => Math.atan2(x - P.x, z - P.z);
     if (S.ground && !onFloor()) { yield* surge(0, 0); yield* until(onFloor, 0, 0); }   // get down first
     yield* face(to());
     for (let i = 0; i < secs * 60 && Math.hypot(x - P.x, z - P.z) > 1; i++) {
-      bot.M.look(); S.yaw += angle(to() - S.yaw) * .2; hold(0, 1); yield;
+      S.yaw += angle(to() - bot.M.heading()) * .2; hold(0, 1); yield;
     }
     if (Math.hypot(x - P.x, z - P.z) > 1.5) bot.missed();
   }
@@ -66,7 +65,7 @@ export function* route(bot) {
   say('Over the top'); yield* until(() => onFloor() && P.z > 7, 0, 1); yield* wait(.6);
   say('Down the far wall, head first'); yield* until(() => S.up.z > .99 && P.y < 11, 0, 1); yield* wait(.8);
   say('Round onto the next wall'); yield* until(() => S.up.x > .99 && P.z < 10, 1, 0); yield* wait(.6);
-  say('Back over the top'); yield* until(() => onFloor() && P.y > 17, 0, 1); yield* wait(.4);
+  say('Back over the top'); yield* until(() => onFloor() && P.y > 17, 0, -1); yield* wait(.4);
   say('Glide off the tower'); yield* face(Math.atan2(-21 - P.x, -2 - P.z), .35); yield* surge(0, 1, true);
   yield* until(() => onFloor() || Math.hypot(-21 - P.x, -2 - P.z) < 6, 0, 1, true, 8);
   yield* until(onFloor, 0, 0);
