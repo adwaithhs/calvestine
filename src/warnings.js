@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const glowing = (color, opacity = 1) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false});
-const BOLTS = 9, KINKS = 6, TWIG = 3;                                    // pieces in a bolt and in one of its branches
+const BOLTS = 6, KINKS = 6, TWIG = 3;                                    // pieces in a bolt and in one of its branches
 const PIECES = KINKS + 2 * TWIG;
 // a fixed jumble of numbers in -1..1, so that a bolt's shape depends only on how far the charge has got
 const jumble = n => ((Math.sin(n * 127.1) * 43758.5453) % 1);
@@ -123,14 +123,18 @@ export function createWarnings(body, head) {
       breath.position.copy(mouth).addScaledVector(ahead, r * .9);     // grows forward, out of the jaws
       core.rotation.set(t * 9, t * 13, 0); shell.rotation.set(-t * 7, -t * 5, t * 6);
       const flash = Math.floor(t * 36);                       // the bolts jump to new paths many times a charge
+      // Two staggered sets of three, so they stay evenly spread and none points back into the mouth; the whole
+      // set rolls to a new angle at each flash. Their size hardly changes as the core grows.
+      const roll = jumble(flash * 7 + 3) * Math.PI, length = reach * (1 + .15 * t);
       bolts.forEach((bolt, i) => {
         const seed = i * 17 + flash * 31;
-        const way = new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3) * .6 + .2).normalize();
-        bolt.mesh.visible = jumble(seed + 4) < -.6 + 1.6 * t;     // more of them alive as the charge grows
-        if (!bolt.mesh.visible) return;
-        const from = way.clone().multiplyScalar(r + reach * (.8 + 1.1 * t));
+        const tip = i < 3 ? .96 : 1.88;                        // angle from straight ahead, in radians
+        const round = roll + i * Math.PI * 2 / 3 + (i < 3 ? 0 : Math.PI / 3);
+        const way = new THREE.Vector3(Math.sin(tip) * Math.cos(round), Math.sin(tip) * Math.sin(round), Math.cos(tip))
+          .add(new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3)).multiplyScalar(.15)).normalize();
+        const from = way.clone().multiplyScalar(r * .8 + length);
         const forks = i % 2 ? 0 : i % 4 ? 1 : 2;                  // about half are forked
-        bolt.shape(from, way.multiplyScalar(r * .8), seed + 5, reach * .22, reach * (i % 3 ? .05 : .065), forks);
+        bolt.shape(from, way.multiplyScalar(r * .8), seed + 5, reach * .2, reach * (i % 3 ? .05 : .065), forks);
       });
     } else {
       const release = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
