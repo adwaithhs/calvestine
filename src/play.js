@@ -9,7 +9,7 @@ import {createBody} from './body.js';
 import {createAutoplay} from './autoplay.js';
 import {icons,show} from './icons.js';
 import {createMovement,R,G} from './movement.js';
-import {arcPoint,flightTime,naturalFlight} from './flight.js';
+import {arcPoint,flightTime,maxLift,naturalFlight} from './flight.js';
 import {createShards} from './motion.js';
 import dragonGLB from '../assets/models/dragon.glb';
 import wraithGLB from '../assets/models/wraith.glb';
@@ -155,8 +155,9 @@ function pickAt(x,y){
 const targetPos=a=>a.mesh.localToWorld(a.local.clone());
 const usable=a=>a&&a.type!=='FAR';
 const probe=V(),mid=V();
+// how high the path must be to clear everything, or null if that would be too steep a throw
 function clearLift(a,b){
-  let lift=naturalFlight(a.distanceTo(b),G).lift;
+  const most=maxLift(a,b);let lift=Math.min(most,naturalFlight(a.distanceTo(b),G).lift);
   // the arc runs straight as seen from above, so anything far from that line cannot be in the way
   const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz||1,near=[];
   for(const m of colliders){
@@ -168,13 +169,14 @@ function clearLift(a,b){
     for(const s of near){if(p.distanceToSquared(s.c)>s.r2)continue;const l=mid.copy(p).applyMatrix4(s.inv).sub(s.m.userData.center),h=s.h;
       if(Math.abs(l.x)<h.x+.8&&Math.abs(l.y)<h.y+.8&&Math.abs(l.z)<h.z+.8)return true}}
     return false};
-  while(lift<60&&blocked())lift+=4;
+  while(blocked()){if(lift>=most)return null;lift=Math.min(most,lift+1.5)}
   return lift;
 }
 function launch(a){
   if(!usable(a)){say(a?'Out of range':'No target there',1);return}
   const from=P.clone().add(V(0,.5,0)),to=targetPos(a);
   const lift=clearLift(from,to);
+  if(lift===null){say('Too steep to throw',1);return}
   dart={a,t:0,from,lift,dur:flightTime(lift,naturalFlight(from.distanceTo(to),G).time,G)};
   dlook={yaw:0,pitch:0};
   smooth();shards.burst(P,false);
@@ -318,7 +320,8 @@ function updateView(real){
   you.visible=aiming;you.position.copy(P);you.scale.setScalar(Math.max(1,camera.position.distanceTo(P)/35));
   arc.visible=aiming&&!!spot;
   if(arc.visible){arc.material.color.set(color);const lift=clearLift(P,spot),q=arcGeo.attributes.position;
-    for(let i=0;i<25;i++){const p=arcPoint(P,spot,i/24,lift);q.setXYZ(i,p.x,p.y,p.z)}q.needsUpdate=true}
+    if(lift===null){arc.material.color.set(0xff3030);mm.color.set(0xff3030)}
+    for(let i=0;i<25;i++){const p=arcPoint(P,spot,i/24,lift??maxLift(P,spot));q.setXYZ(i,p.x,p.y,p.z)}q.needsUpdate=true}
   dagger.visible=!!dart;
   if(dart){const u=dart.t/dart.dur;dagger.position.copy(dartAt(u));if(u<.97)dagger.lookAt(dartAt(u+.03))}
   const under=!S.ground&&cast(P,V(0,-1,0),120);

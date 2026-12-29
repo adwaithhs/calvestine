@@ -40,9 +40,11 @@ The dragon has only been tried in open sky.
 
 ## Then: the dragon fights back
 
+All of its attacks are themed around lightning.
+
 - [ ] Player health, and a way to lose
 - [ ] Charged burst: wind-up, warning, damage, throws the player off
-- [ ] Fire breath: wind-up, warning, damage
+- [ ] Lightning breath: wind-up, warning, damage
 - [ ] Health display that works on phones
 
 ## Then: the goal and the world

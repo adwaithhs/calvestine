@@ -36,9 +36,9 @@ export function createCloth(body) {
   // vel is in the body's own space, in world units per second
   // hug: {amount, spine} lays the lower cloak along a surface (see cloak-trail.js)
   function sway(vel, dt, hug) {
-    const d = drag(goal.set(vel.x, 0, vel.z).multiplyScalar(-.085).clampLength(0, 1.25), dt);
+    const d = drag(goal.set(vel.x, 0, vel.z).multiplyScalar(-.07).clampLength(0, .85), dt);
     // falling lifts and spreads the hem; rising draws it in
-    const f = lift(up.set(0, THREE.MathUtils.clamp(-vel.y * .035, -.25, .85), 0), dt).y;
+    const f = lift(up.set(0, THREE.MathUtils.clamp(-vel.y * .025, -.2, .5), 0), dt).y;
     speed += (Math.min(1, Math.hypot(vel.x, vel.z) / 11) - speed) * (1 - Math.exp(-6 * dt));
     // the ripple's position is added up frame by frame: time × rate would leap whenever the rate changed
     phaseNow += dt * (3 + 7 * speed);
@@ -49,9 +49,9 @@ export function createCloth(body) {
         const w = y >= TOP ? 0 : Math.min(1, (TOP - y) / (TOP - HEM)) ** 1.5;
         const ripple = w * (.035 + .17 * speed), phase = phaseNow - w * 4;
         const wave = Math.sin(phase + Math.abs(x) * 1.9), side = Math.sin(phase * .8 + x * 1.3);
-        const spread = 1 + w * Math.max(-.2, f) * .5;
+        const spread = 1 + w * Math.max(-.2, f) * .35;
         a[i] = x * spread + d.x * w + side * ripple * .5;
-        a[i + 1] = y + w * Math.max(0, f) * .9 + w * d.length() * .22;
+        a[i + 1] = y + w * Math.max(0, f) * .7 + w * d.length() * .15;
         a[i + 2] = z * spread + d.z * w + wave * ripple;
         if (hug?.amount > .001 && y < BEND) {
           hug.spine(x, y, z, bent);

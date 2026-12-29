@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 
 const V = () => new THREE.Vector3();
-export const BEND = .35;              // model units: below this the cloak lies down along the surface
+export const BEND = .75;              // model units: below this the cloak lies down along the surface
 
 // Cloak trail logic. It runs after the upper body (body.js) and only follows it: the body decides how low it is,
 // and here the rest of the cloak turns down and trails along the surface. A short chain of points follows behind, held to whatever is underneath, so that the cloak goes round
 // corners after the body does, and swings round when you turn back.
 const LINKS = 9, LINK = .25;          // world units
-const CURVE = .45, STRETCH = 1.6;     // radius of the turn and how much the trailing part draws out, in model units
+const CURVE = .85, STRETCH = 1;       // radius of the turn and how much the trailing part draws out, in model units
 export const HOVER = .3;              // the clear space kept between the surface and the cloak, in world units
 
 export function createCloakTrail(cloak, floor) {
@@ -15,7 +15,7 @@ export function createCloakTrail(cloak, floor) {
   const local = chain.map(() => ({p: V(), n: V()}));
   const step = V(), c = V(), n = V(), t = V(), front = V(), side = V(), inverse = new THREE.Quaternion(), scale = V();
   const arc = CURVE * Math.PI / 2;
-  let amount = 0, fresh = true, unit = 1, phase = 0;
+  let amount = 0, fresh = true, held = false, unit = 1, phase = 0;
   const ref = V(), axis = V();
 
   // how far to lower the body so that the turn ends on the surface
@@ -23,7 +23,7 @@ export function createCloakTrail(cloak, floor) {
 
   // where a vertex resting at (x, y, z) goes, in the cloak's own space
   function spine(x, y, z, out) {
-    const s = BEND - y, wide = 1 + Math.min(1, s / 2.2) * .7, ground = .07 - Math.min(0, z) * .16;
+    const s = BEND - y, wide = 1 + Math.min(1, s / 2.2) * .25, ground = .07 - Math.min(0, z) * .16;
     let lie;
     if (s < arc) {
       const a = s / CURVE;
@@ -55,12 +55,10 @@ export function createCloakTrail(cloak, floor) {
   function update(dt, {on, crouch, foot, up, heading, under, still}) {
     amount = crouch || 0;
     phase += dt * 6;
-    if (!on || amount < .02) {
-      // letting go: the trail comes along with the body while it fades, so it is not left behind on the surface
-      if (foot) { step.subVectors(foot, chain[0].p); for (const link of chain) link.p.add(step); }
-      if (amount < .02) fresh = true;
-      return;
-    }
+    // letting go: the trail keeps the shape it had relative to the body while it fades (see place), and is laid
+    // out afresh next time
+    held = on && amount >= .02;
+    if (!held) { fresh = true; return; }
     // a still pose has no history: the trail is laid out from scratch, and gone over until it settles
     if (still) { fresh = true; phase = 0; }
     for (let pass = still ? 5 : 1; pass > 0; pass--) { lay(foot, up, heading, under); fresh = false; }
@@ -86,6 +84,8 @@ export function createCloakTrail(cloak, floor) {
       link.p.copy(before.p).addScaledVector(step, LINK);
       const s = under(link.p);
       if (s) { link.p.copy(s.at); link.n.copy(s.n); } else link.n.copy(before.n);
+      // putting it on the surface must not draw the cloth out
+      if (link.p.distanceTo(before.p) > LINK) link.p.sub(before.p).setLength(LINK).add(before.p);
     }
   }
 
@@ -94,7 +94,7 @@ export function createCloakTrail(cloak, floor) {
     cloak.updateWorldMatrix(true, false);
     cloak.getWorldQuaternion(inverse).invert();
     unit = cloak.getWorldScale(scale).x;
-    chain.forEach((link, i) => {
+    if (held) chain.forEach((link, i) => {
       cloak.worldToLocal(local[i].p.copy(link.p).addScaledVector(link.n, HOVER));
       local[i].n.copy(link.n).applyQuaternion(inverse);
     });

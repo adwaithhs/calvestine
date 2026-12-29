@@ -117,3 +117,4 @@ The corner panel (`src/debug.js`, on/off in the menu) shows frame rate, script a
 
 See [roadmap.md](roadmap.md).
 
+A throw may rise only so far above the higher of its two ends (`MAX_RISE` in `src/flight.js`, less for a short throw). If clearing what is in the way would need more, the arc shows red and the dagger is not thrown.
