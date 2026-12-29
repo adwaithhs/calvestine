@@ -4,32 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calvestine</title>
+%THEME%
 <style>
-html,body{margin:0;min-height:100%;background:#2c3158;background:linear-gradient(#2c3158,#77618a 60%,#c9958a) fixed;font:15px system-ui,sans-serif;color:#fff;text-align:center}
-main{max-width:340px;margin:auto;padding:40px 16px}
-h1{letter-spacing:3px;margin:0 0 24px}
-nav a{display:block;margin:10px 0;padding:12px;border:1px solid #fff6;border-radius:10px;background:#0005;color:#fff;text-decoration:none;font-weight:700}
-nav a.play{background:#8e1c24}
-h2{font-size:12px;letter-spacing:2px;opacity:.75;margin:28px 0 4px}
-p{font-size:12px;opacity:.85} p a{color:#cff}
+html,body{margin:0;min-height:100%;background:var(--black);font-size:15px}
+main{max-width:380px;margin:auto;padding:0 12px 28px}
+.head{margin:0 -12px;padding:10px 16px;font-size:13px}
+h1{font-size:44px;margin:26px 4px 0;line-height:1.1;border-bottom:4px solid var(--line);padding-bottom:6px}
+h2{font-size:21px;margin:22px 4px 6px;display:flex;align-items:center;gap:8px}
+nav{margin-top:18px}
+nav a{display:flex;align-items:center;gap:10px;margin:2px 0;padding:11px 12px;border-radius:3px;color:var(--text);background:var(--panel);border-left:2px solid transparent}
+nav a:hover{text-decoration:none;background:var(--raise);border-left-color:var(--red)}
+nav a .icon{color:var(--muted)}
+nav a.play{background:var(--red-deep);color:var(--bright);font-weight:600} nav a.play .icon{color:var(--bright)}
+h2 .icon{color:var(--red)}
+.folder{margin-left:8px;padding-left:8px;border-left:2px solid var(--line)}
+p{font-size:12px;color:var(--muted);text-align:center}
 #update{font-weight:700} #update[hidden]{display:none}
 </style>
 </head>
 <body>
 <main>
+<div class="head titlebar">%icon:description% Calvestine</div>
 <h1>Calvestine</h1>
 <nav>
-<a class="play" href="game.html">Play the game</a>
-<a href="course.html">Obstacle course</a>
-<h2>VIEW PAGES</h2>
-<a href="dragon.html">Dragon</a>
-<a href="pilot.html">Fly the dragon (test tool)</a>
-<a href="wraith.html">Wraith</a>
-<a href="bolt.html">Lightning bolt</a>
-<h2>EARLIER MODEL DEMOS</h2>
-<a href="dragon-demo.html">Dragon flight demo</a>
-<a href="wraith-demo.html">Wraith model demo</a>
+<a class="play" href="game.html">%icon:bolt% Play the game</a>
+<a href="course.html">%icon:description% Obstacle course</a>
+<h2>%icon:folder% View pages</h2>
+<div class="folder">
+<a href="dragon.html">%icon:description% Dragon</a>
+<a href="pilot.html">%icon:description% Fly the dragon (test tool)</a>
+<a href="wraith.html">%icon:description% Wraith</a>
+<a href="bolt.html">%icon:description% Lightning bolt</a>
+</div>
+<h2>%icon:folder% Earlier model demos</h2>
+<div class="folder">
+<a href="dragon-demo.html">%icon:description% Dragon flight demo</a>
+<a href="wraith-demo.html">%icon:description% Wraith model demo</a>
+</div>
 </nav>
+<div class="rule">%icon:bolt%</div>
 <p>Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>
 <p>Version <span id="ver">%VERSION%</span> <a id="update" hidden>New version: tap to update</a></p>
 </main>

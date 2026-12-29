@@ -7,6 +7,10 @@ process.chdir(new URL('..', import.meta.url).pathname);
 
 const read = f => readFileSync(f, 'utf8');
 
+// The shared look, with the heading font inside it, so that a page stays one self-contained file.
+const font = readFileSync('node_modules/@fontsource/crimson-text/files/crimson-text-latin-700-normal.woff2').toString('base64');
+const theme = `<style>\n@font-face{font-family:'Crimson Text';font-weight:700;font-display:swap;src:url(data:font/woff2;base64,${font}) format('woff2')}\n${read('src/pages/theme.css')}</style>`;
+
 // Puts an entry point's code into its page, so that each page works on its own, even from a file.
 async function page(template, entry) {
   const {outputFiles} = await esbuild.build({
@@ -18,6 +22,9 @@ async function page(template, entry) {
 }
 const view = async (title, entry) => (await page('src/pages/view.html', entry)).replaceAll('%TITLE%', title);
 
+// the earlier demos keep their own files; the shared look is laid over them
+const demo = f => read(f).replace('</head>', () => `%THEME%<style>${read('src/pages/demo.css')}</style></head>`);
+
 const pages = {
   'index.html': read('src/pages/index.html'),                 // only links: loads no scene
   'game.html': await page('src/pages/game.html', 'src/main.js'),
@@ -26,19 +33,19 @@ const pages = {
   'wraith.html': await view('Wraith', 'src/view/wraith.js'),
   'bolt.html': await view('Lightning bolt', 'src/view/bolt.js'),
   'pilot.html': await view('Fly the dragon', 'src/view/pilot.js'),
-  'dragon-demo.html': read('assets/viewers/dragon.html'),
-  'wraith-demo.html': read('assets/viewers/wraith.html'),
+  'dragon-demo.html': demo('assets/viewers/dragon.html'),
+  'wraith-demo.html': demo('assets/viewers/wraith.html'),
 };
 // Templates name an icon as %icon:name%; it is replaced by the Material icon itself.
 const icons = html => html.replace(/%icon:(\w+)%/g, (_, name) =>
   read(`node_modules/@material-design-icons/svg/filled/${name}.svg`).replace('<svg ', '<svg class="icon" aria-hidden="true" '));
-for (const name in pages) pages[name] = icons(pages[name]);
+for (const name in pages) pages[name] = icons(pages[name].replace('%THEME%', () => theme));
 // A page compares its version with version.txt on the server to spot a newer build.
 const version = createHash('sha256').update(Object.values(pages).join('')).digest('hex').slice(0, 7);
 const update = read('src/pages/update.html');
 // A page's 3D code would hold back DOMContentLoaded and load, so the browser keeps showing the page as loading.
 // Park the code as inert text and start it once the page has loaded, with a label up in the meantime.
-const BOOT = `<div id="boot" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;background:#000c;color:#fff;font:14px system-ui,sans-serif;padding:9px 16px;border-radius:20px;pointer-events:none">Loading…</div>`;
+const BOOT = `<div id="boot" class="boot chip">Loading…</div>`;
 const START = `<script>
 addEventListener('load',()=>setTimeout(()=>{
   const s=document.createElement('script'),boot=document.getElementById('boot');s.type='module';

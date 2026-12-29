@@ -29,7 +29,7 @@ export function createMinimap(canvas, colliders) {
     g.clearRect(0, 0, size, size);
     g.save();
     g.beginPath(); g.arc(half, half, half - 1, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#000a'; g.fillRect(0, 0, size, size);
+    g.fillStyle = '#0b0f13cc'; g.fillRect(0, 0, size, size);
     g.strokeStyle = '#0008';
     for (const b of blocks) {
       g.beginPath(); b.corners.forEach((c, i) => g[i ? 'lineTo' : 'moveTo'](...at(c))); g.closePath();
@@ -38,7 +38,7 @@ export function createMinimap(canvas, colliders) {
       g.fill(); g.stroke();
     }
     g.restore();
-    g.strokeStyle = '#fff6'; g.lineWidth = 2; g.beginPath(); g.arc(half, half, half - 1, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1;
+    g.strokeStyle = '#863737'; g.lineWidth = 2; g.beginPath(); g.arc(half, half, half - 1, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1;
 
     const dot = (p, colour, r) => { g.fillStyle = colour; g.beginPath(); g.arc(...held(p), r, 0, Math.PI * 2); g.fill(); };
     dot(beast, '#ff6b78', 5);

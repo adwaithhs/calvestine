@@ -1,0 +1,6 @@
+/* the shared look, laid over the two earlier model demos, which bring their own page styles */
+#hud,#ui{background:var(--veil);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;padding:8px 12px;color:var(--text)}
+#hud a{color:var(--blue)} #state{font-family:var(--serif);font-size:18px;color:var(--red)}
+#pad button,#ui button{background:var(--black);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;color:var(--bright)}
+#pad button:active,#ui button.on{background:var(--red-deep);border-color:var(--red)}
+#loading{background:var(--veil);border:1px solid var(--line);border-radius:3px}

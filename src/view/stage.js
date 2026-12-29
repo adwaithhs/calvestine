@@ -33,7 +33,7 @@ export function createStage({distance, height = 0}) {
 
   function row(label, items) {
     const div = document.createElement('div');
-    div.append(label);
+    div.append(Object.assign(document.createElement('span'), {className: 'label', textContent: label}));
     for (const [name, run] of items) {
       const b = document.createElement('button');
       b.textContent = name;

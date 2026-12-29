@@ -31,8 +31,8 @@ for (let i = 0; i < 90; i++) {
 
 // ---- controls: a stick for turn and climb (or the arrow keys, WASD), a slider for speed
 const stick = document.createElement('div'), knob = document.createElement('div');
-stick.style.cssText = 'position:fixed;left:16px;width:120px;height:120px;border-radius:50%;background:#0005;border:1px solid #fff6;touch-action:none';
-knob.style.cssText = 'position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff8;pointer-events:none';
+stick.className = 'stick'; knob.className = 'knob';
+stick.style.left = '16px';
 stick.append(knob); document.body.append(stick);
 new ResizeObserver(() => stick.style.bottom = bar.offsetHeight + 14 + 'px').observe(bar);
 const push = {x: 0, y: 0}, clamp = v => THREE.MathUtils.clamp(v, -1, 1);

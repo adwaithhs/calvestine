@@ -1,0 +1,35 @@
+/* The look shared by every page: near-black slate panels, crimson serif headings underlined in slate, red title bars
+   and tabs, diamond marks and a lightning rule. Inspired by the dark side of SlRvb's "ITS Theme" for Obsidian.
+   A page's own style only lays things out; colours and controls come from here. */
+:root{
+  --black:#0b0f13; --deep:#0d1014; --panel:#1a1e24; --raise:#22272f; --line:#283846;
+  --red:#c14343; --red-mid:#863737; --red-deep:#652121; --red-night:#261518;
+  --blue:#589dd6; --gold:#e8b64c; --text:#b3c0cd; --bright:#e6ebf1; --muted:#737d87;
+  --serif:'Crimson Text',Georgia,serif; --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --veil:#1a1e24ee;
+}
+html,body{font-family:var(--sans);color:var(--text);-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--serif);color:var(--red);font-weight:700;letter-spacing:0}
+a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+button{font:inherit;color:var(--bright);background:var(--black);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
+button:hover{background:var(--raise);border-top-color:var(--red)}
+button:active{background:var(--red-deep);border-color:var(--red)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.icon{width:1.2em;height:1.2em;fill:currentColor;vertical-align:-.25em}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;background:var(--red);border:2px solid var(--black);transform:rotate(45deg)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:0;background:var(--red);border:2px solid var(--black);transform:rotate(45deg)}
+textarea{background:var(--black);color:var(--text);border:1px solid var(--line);border-radius:3px}
+/* a thin slate line with a bolt in the middle */
+.rule{display:flex;align-items:center;gap:12px;color:var(--red);margin:14px 0}
+.rule::before,.rule::after{content:'';flex:1;height:2px;background:var(--line)}
+/* a pane's title bar */
+.titlebar{background:linear-gradient(90deg,var(--red-deep),var(--red-night) 55%,var(--black));border-bottom:1px solid var(--black);color:var(--bright)}
+/* a floating block of information */
+.chip{background:var(--veil);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px}
+/* the on-screen stick for flying */
+.stick{position:fixed;width:120px;height:120px;border-radius:50%;background:#0b0f13aa;border:1px solid var(--line);box-shadow:inset 0 0 0 6px #1a1e2488;touch-action:none}
+.knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--red-deep);border:2px solid var(--red);pointer-events:none}
+.boot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;padding:9px 16px;font-size:14px;color:var(--bright);pointer-events:none}
