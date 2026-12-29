@@ -33,7 +33,7 @@ To rebuild the models after changing a viewer in `assets/viewers/`:
 | `assets/viewers/` | The model viewers the `.glb` files are exported from |
 | `scripts/` | Build and model export |
 | `dist/` | The built pages: menu, game, obstacle course, view pages |
-| `docs/` | [game design](docs/game-design.md), [roadmap](docs/roadmap.md), [demo controls and logic](docs/demo.md), [assets and licences](docs/assets.md) |
+| `docs/` | [where everything is](docs/code-map.md), [dragon flying and attacks](docs/dragon-flight.md), [game design](docs/game-design.md), [roadmap](docs/roadmap.md), [demo controls and logic](docs/demo.md), [assets and licences](docs/assets.md) |
 
 ## Working on one part
 

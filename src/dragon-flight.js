@@ -6,8 +6,8 @@ import {createBolt, BOLT} from './bolt.js';
 
 const SC=2.2;                                   // the game's model is this many times the demo's size
 
-// dragon: from createDragon. scene, cam: what it is seen in and by. sky: the hills that scroll behind it.
-export function createDragonFlight({dragon, scene, cam, sky=[]}){
+// dragon: from createDragon. scene, cam: what it is seen in and by.
+export function createDragonFlight({dragon, scene, cam}){
 // ---- the model: the demo's frame is put round the game's one, so that positions come out in demo units
 const root=new THREE.Group();root.scale.setScalar(1/SC);scene.add(root);root.add(dragon.group);
 dragon.group.updateMatrixWorld(true);
@@ -537,9 +537,8 @@ function gaze(dt){
     bones[n].rotation.x-=clamp(gazeEl-Math.asin(clamp(nose.y,-1,1)),-55*r,55*r)*share*w;bones[n].updateWorldMatrix(true,true)}
 }
 
-let scroll=0,name='';
+let name='';
 function draw(dt){
-  scroll+=V.x*dt*9;sky.forEach((e,i)=>{const x=((scroll*[.3,.6,1][i])%1600+1600)%1600;e.setAttribute('transform',`translate(${(-x).toFixed(1)},${(P.y*[.5,1,1.7][i]).toFixed(1)})`)});
   drawPuffs(dt);
   shake*=Math.exp(-11*dt);const cd=cam.position.z;cam.position.x=Math.sin(T*97+since*140)*shake*.5;cam.position.y=cd*.08+Math.sin(since*170)*shake*.5;
   marker.position.set(target.x,target.y,0);marker.rotation.y=T*3;marker.visible=!atk;prey.rotation.y=T*2;

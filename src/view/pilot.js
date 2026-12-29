@@ -23,7 +23,7 @@ sun.position.set(6, 8, 5);
 scene.add(new THREE.HemisphereLight(0xe4e8ff, 0x8a78a8, 2), sun);
 
 const dragon = createDragon(await load(dragonGLB));
-const flight = createDragonFlight({dragon, scene, cam: camera, sky: [1, 2, 3].map(i => document.getElementById('ridge' + i))});
+const flight = createDragonFlight({dragon, scene, cam: camera});
 
 let zoom = 1;
 function resize() {
