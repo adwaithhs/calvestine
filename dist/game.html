@@ -21,7 +21,7 @@ h1,h2,h3{font-family:var(--serif);color:var(--red);font-weight:700;letter-spacin
 a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 button{font:inherit;color:var(--bright);background:var(--black);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
 button:hover{background:var(--raise);border-top-color:var(--red)}
-button:active{background:var(--red-deep);border-color:var(--red)}
+button:active,button.on{background:var(--red-deep);border-color:var(--red)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .icon{width:1.2em;height:1.2em;fill:currentColor;vertical-align:-.25em}
 input[type=range]{-webkit-appearance:none;appearance:none;background:none;margin:0}
@@ -156,7 +156,7 @@ html:not(.touch) .touchonly{display:none}
 </div></div>
 <div class="rule"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg></div>
 <p><b id="go">Click to play</b></p>
-<p id="about"><a href="index.html">Menu</a> &middot; Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a><br>Version <span id="ver">14f1c6d</span> <a id="update" hidden>New version: tap to update</a></p>
+<p id="about"><a href="index.html">Menu</a> &middot; Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a><br>Version <span id="ver">ad2c3af</span> <a id="update" hidden>New version: tap to update</a></p>
 </div></div>
 <script>
 // Ask the server, past every cache, whether a newer build is out; on start and on coming back to the tab.

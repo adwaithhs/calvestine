@@ -172,6 +172,7 @@ const prey=new THREE.Mesh(new THREE.IcosahedronGeometry(.85),new THREE.MeshBasic
 const shards=Array.from({length:14},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.4),new THREE.MeshBasicMaterial({color:0xffe27a}));m.visible=false;scene.add(m);return{m,v:new THREE.Vector3(),life:0}});
 function burst(p){for(const s of shards){s.m.visible=true;s.life=.6;s.m.position.copy(p);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(9+Math.random()*9)}}
 function attack(kind){
+  stopMoves();think=0;
   const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),x:clamp(target.x,4-halfW,halfW-4),y:clamp(target.y,4-halfH,halfH-4)};
   if(atk){queued=want;return}
   // keep facing the way it already faces if the prey is ahead or right here, and turn only if it is behind or there is no room
@@ -317,7 +318,7 @@ function rebound(){
 // ---------- left alone, it looks at you now and then, or snorts
 let lastMove=0,idle=null,idleWait=3,glance=0;
 function idleClock(dt){
-  const calm=moved&&!atk&&!man&&!tip&&T-lastMove>4&&V.length()<5;
+  const calm=!atk&&!man&&!tip&&(idle&&idle.asked||auto&&moved&&T-lastMove>4&&V.length()<5);
   if(!calm){idle=null;idleWait=Math.max(idleWait,2)}
   else if(idle){idle.t+=dt;
     if(idle.kind==='snort'&&!idle.puffed&&idle.t>.35){idle.puffed=true;sfx.snort();root.updateMatrixWorld(true);
@@ -362,35 +363,65 @@ function clearSight(dt){
   }
 }
 
+// ---------- moves on demand. With auto on, the dragon decides everything itself, as in the flight demo. With it off, the
+// pointer only says where, and it dives, turns, backs up, glides or hovers when told to. Attacks work either way.
+let auto=true,note='',noteLeft=0;
+const own={speed:12,dive:false,back:false,glide:false,hover:null};
+const say=text=>{note=text;noteLeft=2.5};
+const stopMoves=()=>{own.dive=own.back=own.glide=false;own.hover=null};
+function setAuto(on){auto=on;stopMoves();think=0}
+const free=()=>{if(auto)setAuto(false);if(atk||man){say('Busy');return false}return true};
+const moves={
+  turn(){if(!free())return;stopMoves();tip=null;plan={speed:own.speed,dive:false};
+    let turnBy=wrap(-side*90*r-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
+    man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)};side=-side},
+  dive(){if(!free())return;if(target.y-P.y>-8)return say('Aim well below it to dive');
+    stopMoves();own.dive=true;plan={speed:own.speed,dive:true};tip={t:0,from:pitch}},
+  back(){if(!free())return;const on=!own.back;stopMoves();own.back=on;if(on&&(target.x-P.x)*side>-3)say('Aim behind it to back up')},
+  glide(){if(!free())return;const on=!own.glide;if(on&&V.length()<5)return say('Too slow to glide: fly somewhere first');stopMoves();own.glide=on},
+  hover(){if(!free())return;const on=!own.hover;stopMoves();if(on)own.hover={x:P.x+V.x*.4,y:P.y}},
+  speed(v){if(auto)setAuto(false);own.speed=v;think=0},
+  look(){if(atk||man)return say('Busy');idle={kind:'look',t:0,len:4,puffed:false,asked:true}},
+  snort(){if(atk||man)return say('Busy');idle={kind:'snort',t:0,len:1.3,puffed:false,asked:true}},
+};
+
 function step(dt){
   if(freeze>0){freeze-=dt;return}
-  since+=dt;const phaseWas=phase;
+  since+=dt;noteLeft-=dt;const phaseWas=phase;
   T+=dt;cool-=dt;
   if(!moved)target.set(Math.sin(T*.33)>0?halfW*.5:-halfW*.5,Math.sin(T*.5)*halfH*.35);
   attackClock(dt);idleClock(dt);
   if(setSwipe){setSwipe=false;swiped=false}
   if(atk&&atk.kind==='claw'&&atk.stage==='strike'&&!swiped&&atk.t>WIND){swiped=true;sfx.swipe()}
-  const gx0=atk?atk.x-atk.off.x:target.x,gy0=atk?atk.y-atk.off.y:target.y;
+  const told=!auto&&!atk;                                             // doing what it was told, not what it would choose
+  const anchor=told&&own.hover;
+  const gx0=atk?atk.x-atk.off.x:anchor?anchor.x:target.x,gy0=atk?atk.y-atk.off.y:anchor?anchor.y:target.y;
   const tx=clamp(gx0,(atk?6:12)-halfW,halfW-(atk?6:12)),ty=clamp(gy0,(atk?6:9)-halfH,halfH-(atk?6:9));
   const dx=tx-P.x,dy=ty-P.y,dist=Math.hypot(dx,dy);
   // ---- decide: where to go, and whether this needs a reversal
   if(atk&&!man&&Math.abs(atk.x-P.x)>1.5&&Math.sign(atk.x-P.x)===atk.s)side=atk.s;
-  const behind=dx*side<0&&Math.abs(dx)<(atk?18:14)&&(!atk||atk.s===side);
-  if(Math.abs(dx)>6&&!behind&&!(atk&&atk.stage==='strike')){const want=Math.sign(dx);
+  const behind=told?own.back&&dx*side<-1:dx*side<0&&Math.abs(dx)<(atk?18:14)&&(!atk||atk.s===side);
+  if(!told&&Math.abs(dx)>6&&!behind&&!(atk&&atk.stage==='strike')){const want=Math.sign(dx);
     if(want!==side&&Math.abs(dx)>10&&!man&&cool<0){let turnBy=wrap(want*90*r-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
       man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)};side=want}
     else if(!man)side=want}
   // a heavy body does not go straight up: aim behind while there is still much height to gain
-  const steep=sm(.7,2,dy/(Math.abs(dx)+1)),runup=atk||man||tip?0:clamp((dy-3)*.6,0,7)*steep;
+  const steep=sm(.7,2,dy/(Math.abs(dx)+1)),runup=atk||man||tip||told?0:clamp((dy-3)*.6,0,7)*steep;
   back+=(runup-back)*ease(runup>back?2.5:1.5,dt);
   const gx=clamp(tx-side*back,6-halfW,halfW-6),backing=!man&&!tip&&!plan.dive&&(back>.6&&(gx-P.x)*side<0||behind);
-  tipCool-=dt;think-=dt;if(think<0){think=.2;if(atk&&atk.stage==='strike')plan={speed:9,dive:false};else{replan(gx,ty);if(atk)plan={speed:17,dive:plan.dive}}}
+  tipCool-=dt;think-=dt;if(told){plan={speed:own.speed,dive:own.dive};if(own.dive&&!tip&&-dy+V.y*.5<6)own.dive=plan.dive=false}
+  else if(think<0){think=.2;if(atk&&atk.stage==='strike')plan={speed:9,dive:false};else{replan(gx,ty);if(atk)plan={speed:17,dive:plan.dive}}}
   let [wx,wy,remain]=wanted(plan,P.x,P.y,V.x,V.y,gx,ty);if(backing)wx=clamp(wx,-8,8);      // slower in reverse
+  // told: forwards only, or backwards only. For anything the other way it has to be told to turn round.
+  if(told&&!man&&!own.hover)wx=own.back?-side*clamp(-side*wx,0,8):side*Math.max(0,side*wx);
+  // a glide ends by itself before it runs out of speed or room
+  if(own.glide&&(!told||V.length()<4||P.y<9-halfH||Math.abs(P.x)>halfW-9&&P.x*V.x>0))own.glide=false;
+  const gliding=told&&own.glide&&!man;
   const want=new THREE.Vector3(wx,wy,-P.z*.7);
   const speed=V.length(),hs=Math.hypot(V.x,V.z),cruise=sm(2,9,speed);
   reverse+=((backing?1:0)-reverse)*ease(3,dt);
   let pitchGoal,yawGoalRate,bankGoal,kick=0,lead=0;
-  brake+=((0)-brake)*ease(5,dt);
+  brake+=((anchor?clamp((speed-3)/8,0,1):0)-brake)*ease(5,dt);     // rears up to stop
   if(man){
     // brake and rear up, pivot over one wing, then push off the other way
     man.t+=dt;const u=man.t/2.1,f=man.fast;
@@ -426,10 +457,11 @@ function step(dt){
   const need=want.clone().sub(V).multiplyScalar(man?1.6:1.2);if(!plan.dive)need.y+=want.y*.55;need.clampLength(0,22);if(need.y<0)need.y*=1.5;
   const plunge=(man&&man.t<.5)||(tip&&tip.t<.75)||!plan.dive?0:sm(4,11,remain)*sm(-4,3,-V.y);
   fold+=(plunge-fold)*ease(plunge>fold?2.6:6,dt);
-  const effortGoal=clamp(1+need.y/G+brake*.5+kick*.6+Math.abs(yawRate)*.12,.12,2.7)*(1-fold*.8);
+  // still wings cannot lift more than the air going past them does: a glide always sinks
+  const effortGoal=gliding?.93*sm(2,8,speed):clamp(1+need.y/G+brake*.5+kick*.6+Math.abs(yawRate)*.12,.12,2.7)*(1-fold*.8);
   effort+=(effortGoal-effort)*ease((effortGoal>effort&&V.y<-6)||(effortGoal<effort&&remain>6)?9:3.5,dt);
   // flap when work is needed, hold the wings out to glide otherwise
-  const beatGoal=(man||speed<5||atk&&atk.kind==='breath')?1:sm(.62,.95,effort)*(1-fold);
+  const beatGoal=gliding?0:(man||speed<5||atk&&atk.kind==='breath'||anchor||told&&backing)?1:sm(.62,.95,effort)*(1-fold);
   beat+=(beatGoal-beat)*ease(3,dt);
   if(beat>.05)phase=(phase+dt*.85*clamp(.45+.55*effort+brake*.3+kick*.25,.6,1.4))%1;   // less effort, slower beat
   if(atk&&atk.stage==='strike'&&atk.kind!=='breath'){beat=Math.max(beat,sm(0,.2,atk.t));fold*=.8;
@@ -441,7 +473,8 @@ function step(dt){
   const F=new THREE.Vector3(0,-G,0);
   F.addScaledVector(new THREE.Vector3(0,1,0),G*effort*pulse);                       // lift
   F.addScaledVector(left,G*Math.tan(bank)*cruise*.8);                              // banked lift turns the path
-  const push=clamp(need.x*fwd.x+need.z*fwd.z,-10,12);
+  const push=clamp(need.x*fwd.x+need.z*fwd.z,-10,gliding?0:12);
+  if(gliding)F.addScaledVector(fwd,Math.max(0,-V.y)*.6);                     // sinking is what keeps it moving
   F.addScaledVector(fwd,push*lerp(1,.4+.6*pulse,beat)+kick*9);                      // thrust comes in strokes
   F.addScaledVector(left,-V.dot(left)*2.2);                                         // air resists sideways motion
   F.addScaledVector(fwd,-V.dot(fwd)*(.08+brake*1.8));                               // drag, much more when braking
@@ -549,12 +582,13 @@ return {
   step,draw,
   bounds(w,h){halfW=w;halfH=h},
   point(x,y){mouse.set(x,y);target.set(x,y);moved=true;lastMove=T},
-  attack,
+  attack,moves,setAuto,
+  get mode(){return {auto,...own}},
   burst(){burstAt=0},
   sound:audio,
   mute(){muted=!muted;if(master)master.gain.value=muted?0:.6},
   get miss(){return atk&&atk.hit?atk.min:null},
-  get state(){return burstAt!==null?'Charged burst':name},
+  get state(){return noteLeft>0?note:burstAt!==null?'Charged burst':!auto&&!atk&&!man&&!tip?(own.dive?'Diving':own.hover?'Hovering':own.back?'Backing up':own.glide?'Gliding':name):name},
   get at(){return {x:P.x,y:P.y,yaw,speed:V.length(),target}},
 };
 }

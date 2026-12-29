@@ -8,6 +8,16 @@ Changed since: the breath is lightning instead of fire, there is a charged burst
 
 The goal is a natural, heavy, proud creature. It is not an aerodynamic simulation. Numbers below are the current values.
 
+## The rule: nothing moves without a visible cause
+Most of the work on the flight demo went into making the dragon less mechanical, the wings above all. Magic and dragons
+give some leeway, but it must not move like a 3D paper cutout.
+
+- Every turn, climb, stop or burst of speed has a force the eye can see: a wingbeat, wings catching the air, a bank,
+  the body's own swing, or gravity.
+- Still wings can only glide: they sink, and the sinking is what keeps it moving.
+- Stopping rears the body up with the wings forward. Flying backwards is done by beating.
+- Check any new move against this before calling it done.
+
 ## The model
 - Disjoint convex solids on a skeleton. The fingers are the non-convex exception.
 - The centre of mass comes from the part volumes, and all forces act on it.

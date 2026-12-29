@@ -14,7 +14,7 @@ The module flies in an upright plane seen from the side, in the demo's units (th
 
 ## What it can do
 
-"Chosen" means the dragon decides for itself from where the target is. There is no control for it yet.
+"Chosen" means the dragon decides for itself from where the target is (with auto off, see below).
 
 | Behaviour | How it starts | Where in `src/dragon-flight.js` |
 |---|---|---|
@@ -32,6 +32,25 @@ The module flies in an upright plane seen from the side, in the demo's units (th
 | Charged burst (not in the demo) | 4 | `warnings`, `dragon.warn` and `dragon.overlay` in `src/dragon.js` |
 | Click or tap attacks with one of the three at random | click | `attack` |
 | Look at the viewer, snort | left alone | `idleClock`, `idlePose`, `snortNod` |
+
+## Telling it what to do (the pilot page)
+
+With **auto** on (the default) it behaves as above. With auto off, the pointer only places the target, and the moves
+happen when asked. The code is `moves` and `setAuto` in `src/dragon-flight.js`.
+
+| Key | Move | Notes |
+|---|---|---|
+| A | auto on or off | Any move or speed also turns it off |
+| D | dive | Needs the target well below; ends near the target's height |
+| T | turn round | It no longer turns by itself |
+| B | backwards | Only towards a target behind it |
+| G | glide | Needs some speed; always sinks; ends when too slow or near an edge |
+| H | hover | Stops where it is and stays |
+| Z X C | easy, normal, hurry | |
+| L N | look at me, snort | |
+| 1 2 3 4 | claw, bite, breath, burst | An attack turns round by itself if it has to, and ends a glide or hover |
+
+S slow motion, Space pause, M mute.
 
 ## How the movement is made
 

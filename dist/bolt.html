@@ -21,7 +21,7 @@ h1,h2,h3{font-family:var(--serif);color:var(--red);font-weight:700;letter-spacin
 a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 button{font:inherit;color:var(--bright);background:var(--black);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s}
 button:hover{background:var(--raise);border-top-color:var(--red)}
-button:active{background:var(--red-deep);border-color:var(--red)}
+button:active,button.on{background:var(--red-deep);border-color:var(--red)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .icon{width:1.2em;height:1.2em;fill:currentColor;vertical-align:-.25em}
 input[type=range]{-webkit-appearance:none;appearance:none;background:none;margin:0}
@@ -52,6 +52,9 @@ header a{color:var(--bright)} header b{font:700 20px var(--serif);line-height:1}
 #bar div:has(input[type=range]) .label{width:112px}
 #bar input[type=range]{flex:1;min-width:120px;max-width:320px;min-height:36px}
 #bar .state{margin-left:auto;font-weight:700;color:var(--bright)}
+/* many short groups side by side, to leave the sky free */
+#bar.flow{display:flex;flex-wrap:wrap;column-gap:18px;align-items:center;justify-content:center}
+#bar.flow.closed{display:block} #bar.flow div{border:0;padding:2px 0} #bar.flow .label{min-width:0} #bar.flow button{padding:2px 9px;min-height:32px}
 #bar textarea{width:100%;font:12px monospace;user-select:text;-webkit-user-select:text}
 button{padding:4px 12px;min-height:36px}
 </style>
