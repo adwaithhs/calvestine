@@ -368,6 +368,7 @@ function clearSight(dt){
 // ---------- moves on demand. With auto on, the dragon decides everything itself, as in the flight demo. With it off, the
 // pointer only says where, and it dives, turns, backs up, glides or hovers when told to. Attacks work either way.
 let auto=true,note='',noteLeft=0;
+let reversing=false,pace=0;                    // held keys, which work whether auto is on or not
 const own={speed:12,dive:false,back:false,glide:false,hover:null};
 const say=text=>{note=text;noteLeft=2.5};
 const stopMoves=()=>{own.dive=own.back=own.glide=false;own.hover=null};
@@ -382,7 +383,6 @@ const moves={
   back(){if(!free())return;const on=!own.back;stopMoves();own.back=on;if(on&&(target.x-P.x)*Math.sin(course)+(target.z-P.z)*Math.cos(course)>-3)say('Aim behind it to back up')},
   glide(){if(!free())return;const on=!own.glide;if(on&&V.length()<5)return say('Too slow to glide: fly somewhere first');stopMoves();own.glide=on},
   hover(){if(!free())return;const on=!own.hover;stopMoves();if(on)own.hover=new THREE.Vector3(P.x+V.x*.4,Math.max(P.y,LOW),P.z+V.z*.4)},
-  speed(v){if(auto)setAuto(false);own.speed=v;think=0},
   look(){if(atk||man)return say('Busy');idle={kind:'look',t:0,len:4,puffed:false,asked:true}},
   snort(){if(atk||man)return say('Busy');idle={kind:'snort',t:0,len:1.3,puffed:false,asked:true}},
 };
@@ -403,7 +403,7 @@ function step(dt){
   // ---- decide: where to go, and whether this needs a reversal
   if(atk&&!man&&dist>1.5&&Math.abs(off(bearing,atk.head))<90*r)course=atk.head;
   const astern=Math.abs(off(bearing,course))>100*r;
-  const behind=told?own.back&&astern&&dist>1:astern&&dist<(atk?18:14)&&(!atk||Math.abs(off(atk.head,course))<.1);
+  const behind=reversing&&!atk?astern&&dist>1:told?own.back&&astern&&dist>1:astern&&dist<(atk?18:14)&&(!atk||Math.abs(off(atk.head,course))<.1);
   if(!behind&&!(atk&&atk.stage==='strike')){
     if(told){if(!astern&&dist>3)course=bearing}                 // told: it steers, but turns right round only when asked
     else if(dist>6){
@@ -417,10 +417,10 @@ function step(dt){
   const g=new THREE.Vector3(goal3.x-hx*back,goal3.y,goal3.z-hz*back),backing=!man&&!tip&&!plan.dive&&(back>.6&&(g.x-P.x)*hx+(g.z-P.z)*hz<0||behind);
   tipCool-=dt;think-=dt;if(told){plan={speed:own.speed,dive:own.dive};if(own.dive&&!tip&&-dy+V.y*.5<6)own.dive=plan.dive=false}
   else if(think<0){think=.2;if(atk&&atk.stage==='strike')plan={speed:9,dive:false};else{replan(g);if(atk)plan={speed:17,dive:plan.dive}}}
-  const [want,remain]=wanted(plan,P,V,g);
+  const [want,remain]=wanted(pace&&!atk?{speed:pace,dive:plan.dive}:plan,P,V,g);
   const slower=8/(flat(want.x,want.z)||1);
   if(backing&&slower<1){want.x*=slower;want.z*=slower}      // slower in reverse
-  if(told&&!man&&!own.hover&&astern){if(!own.back)want.x=want.z=0}       // the other way only by backing or turning
+  if(told&&!man&&!own.hover&&astern){if(!own.back&&!reversing)want.x=want.z=0}       // the other way only by backing or turning
   // a glide ends by itself before it runs out of speed or height
   if(own.glide&&(!told||V.length()<4||P.y<LOW+1))own.glide=false;
   const gliding=told&&own.glide&&!man;
@@ -467,7 +467,7 @@ function step(dt){
   const effortGoal=gliding?.93*sm(2,8,speed):clamp(1+need.y/G+brake*.5+kick*.6+Math.abs(yawRate)*.12,.12,2.7)*(1-fold*.8);
   effort+=(effortGoal-effort)*ease((effortGoal>effort&&V.y<-6)||(effortGoal<effort&&remain>6)?9:3.5,dt);
   // flap when work is needed, hold the wings out to glide otherwise
-  const beatGoal=gliding?0:(man||speed<5||atk&&atk.kind==='breath'||anchor||told&&backing)?1:sm(.62,.95,effort)*(1-fold);
+  const beatGoal=gliding?0:(man||speed<5||atk&&atk.kind==='breath'||anchor||(told||reversing)&&backing)?1:sm(.62,.95,effort)*(1-fold);
   beat+=(beatGoal-beat)*ease(3,dt);
   if(beat>.05)phase=(phase+dt*.85*clamp(.45+.55*effort+brake*.3+kick*.25,.6,1.4))%1;   // less effort, slower beat
   if(atk&&atk.stage==='strike'&&atk.kind!=='breath'){beat=Math.max(beat,sm(0,.2,atk.t));fold*=.8;
@@ -582,20 +582,22 @@ function draw(dt){
   shake*=Math.exp(-11*dt);
   marker.position.copy(target);marker.rotation.y=T*3;marker.visible=!atk;prey.rotation.y=T*2;
   for(const s of shards){if(s.life<=0){s.m.visible=false;continue}s.life-=dt;s.v.y-=G*dt;s.m.position.addScaledVector(s.v,dt);s.m.rotation.x+=dt*9;s.m.scale.setScalar(Math.max(0,s.life/.6))}
-  name=(atk&&atk.stage==='strike'?({claw:'Claw strike',bite:'Bite',breath:'Lightning breath'}[atk.kind]):atk?'Closing in':tip?'Launching dive':man?'Reversing':fold>.45?'Plunging':V.length()<5?'Hovering':beat<.45?'Gliding':V.y>5?'Climbing':'Flying')+(plan.dive?'':plan.speed<10?' · easy':plan.speed>14?' · hurrying':'');}
+  name=(atk&&atk.stage==='strike'?({claw:'Claw strike',bite:'Bite',breath:'Lightning breath'}[atk.kind]):atk?'Closing in':tip?'Launching dive':man?'Reversing':fold>.45?'Plunging':V.length()<5?'Hovering':beat<.45?'Gliding':V.y>5?'Climbing':'Flying')+(plan.dive?'':(pace||plan.speed)<10?' · easy':(pace||plan.speed)>14?' · hurrying':'');}
 
 return {
   step,draw,
   // where to fly to. byHand: the player has just moved it, so it is not left alone
   point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
+  reverse(on){reversing=on},                 // fly backwards towards a target behind, without turning
+  pace(v){pace=v},                           // 0 leaves the speed to it
   get mode(){return {auto,...own}},
   burst(){burstAt=0},
   sound:audio,
   mute(){muted=!muted;if(master)master.gain.value=muted?0:.6},
   get miss(){return atk&&atk.hit?atk.min:null},
   get state(){return noteLeft>0?note:burstAt!==null?'Charged burst':!auto&&!atk&&!man&&!tip?(own.dive?'Diving':own.hover?'Hovering':own.back?'Backing up':own.glide?'Gliding':name):name},
-  get at(){return {pos:P,yaw,course,speed:V.length(),target,busy:!!(atk||man),attacking:!!atk,diving:own.dive||plan.dive||!!tip,
+  get at(){return {pos:P,vel:V,yaw,course,speed:V.length(),target,busy:!!(atk||man),attacking:!!atk,diving:own.dive||plan.dive||!!tip,
     jolt:[Math.sin(T*97+since*140)*shake*.5,Math.sin(since*170)*shake*.5]}},
 };
 }

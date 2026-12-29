@@ -36,25 +36,26 @@ The demo flies side-on in one upright plane. The module flies any way round, ove
 
 ## Telling it what to do (the pilot page)
 
-The view is third person, behind the dragon. Drag (or arrow keys) to look round, and it flies where you look; `F`
-stops it flying on, so that it arrives and hovers. A click or tap attacks that spot. With **auto** on (the default) it
-decides how to get there; with auto off it does only the moves asked for (`moves` and `setAuto` in
-`src/dragon-flight.js`; the camera is in `src/view/pilot.js`).
+The view is third person, behind the dragon. Keys are laid out as in a game. With **auto** on (the default) it decides
+how to get there; pressing turn round, glide or dive turns it off (`src/view/pilot.js`; `moves`, `reverse` and `pace`
+in `src/dragon-flight.js`).
 
-| Key | Move | Notes |
+| Key | Does | Notes |
 |---|---|---|
-| A | auto on or off | Any move or speed also turns it off |
-| F | keep flying on or off | |
-| D | dive | Needs the target well below; ends near the target's height |
-| T | turn round | It no longer turns by itself |
-| B | backwards | Only towards a target behind it |
-| G | glide | Needs some speed; always sinks; ends when too slow or near an edge |
-| H | hover | Stops where it is and stays |
-| Z X C | easy, normal, hurry | |
-| L N | look at me, snort | |
-| 1 2 3 4 | claw, bite, breath, burst | An attack turns round by itself if it has to, and ends a glide or hover |
-
-S slow motion, Space pause, M mute.
+| W | fly forward, where you look | Let go and it pulls up and hovers |
+| S | fly backwards | |
+| A D | turn left, right | |
+| Space C | up, down | |
+| Shift | hurry | Held |
+| Q | turn round | The view swings with it |
+| E | glide | Needs some speed; always sinks |
+| F | dive | Needs height |
+| R | keep flying | On by default on touch screens |
+| V | easy pace | |
+| 1 2 3 4 | claw, bite, breath, burst | Towards where you look; a click or tap attacks that spot |
+| Z X | look at me, snort | |
+| T | auto on or off | |
+| O P M | slow time, pause, mute | |
 
 ## How the movement is made
 

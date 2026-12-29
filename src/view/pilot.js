@@ -1,5 +1,5 @@
 // Flying the dragon, to try out how it moves and attacks (dragon-flight.js). A test tool, not part of the game.
-// Third person: the camera stays behind it. You drag to look round, and it flies where you look.
+// Third person: the camera stays behind it. WASD flies it, as in a game; you drag to look round.
 import * as THREE from 'three';
 import dragonGLB from '../../assets/models/dragon.glb';
 import {createDragon} from '../dragon.js';
@@ -60,40 +60,49 @@ function row(label, items) {
   return div;
 }
 const KEYS = {}, moves = flight.moves, mode = () => flight.mode;
-// the view turns with it, so that what was behind is now ahead
-function turnRound() {
-  const was = flight.at.course;
-  moves.turn();
-  if (flight.at.course !== was) turnView(flight.at.course - look, 0);
+const held = new Set();                                    // keys, or their buttons, that are down
+let keep = matchMedia('(pointer: coarse)').matches, easy = false;
+// a button that works while it is held, like its key
+function hold(div, name, code) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onpointerdown = e => { flight.sound(); b.setPointerCapture(e.pointerId); held.add(code); };
+  b.onpointerup = b.onpointercancel = () => held.delete(code);
+  lit.push([b, () => held.has(code)]);
+  div.append(b);
 }
-const speed = (name, key, v) => [name, key, () => moves.speed(v), () => !mode().auto && mode().speed === v];
-row('Flight', [['auto (A)', 'KeyA', () => flight.setAuto(!mode().auto), () => mode().auto],
-  ['keep flying (F)', 'KeyF', () => { on = !on; moved = true; }, () => on]]);
-row('Move', [['dive (D)', 'KeyD', moves.dive, () => mode().dive], ['turn round (T)', 'KeyT', turnRound],
-  ['backwards (B)', 'KeyB', () => { moves.back(); moved = true; }, () => mode().back], ['glide (G)', 'KeyG', moves.glide, () => mode().glide],
-  ['hover (H)', 'KeyH', moves.hover, () => mode().hover]]);
-row('Speed', [speed('easy (Z)', 'KeyZ', 8), speed('normal (X)', 'KeyX', 12), speed('hurry (C)', 'KeyC', 17)]);
-row('Attack', [['claw (1)', 'Digit1', () => flight.attack('claw')], ['bite (2)', 'Digit2', () => flight.attack('bite')],
-  ['breath (3)', 'Digit3', () => flight.attack('breath')], ['burst (4)', 'Digit4', () => flight.burst()]]);
-row('Mood', [['look at me (L)', 'KeyL', moves.look], ['snort (N)', 'KeyN', moves.snort]]);
-row('Time', [['slow (S)', 'KeyS', () => slow = slow === 1 ? .3 : 1, () => slow < 1],
-  ['pause', 'Space', () => playing = !playing, () => !playing], ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);
+const fly = row('Fly (hold)', []);
+for (const [name, code] of [['W forward', 'KeyW'], ['S back', 'KeyS'], ['A left', 'KeyA'], ['D right', 'KeyD'],
+  ['Space up', 'Space'], ['C down', 'KeyC'], ['Shift hurry', 'ShiftLeft']]) hold(fly, name, code);
+row('Move', [['turn round (Q)', 'KeyQ', turnRound], ['glide (E)', 'KeyE', moves.glide, () => mode().glide],
+  ['dive (F)', 'KeyF', dive, () => mode().dive], ['keep flying (R)', 'KeyR', () => keep = !keep, () => keep],
+  ['easy (V)', 'KeyV', () => easy = !easy, () => easy]]);
+row('Attack', [['claw (1)', 'Digit1', () => flight.attack('claw', ahead())], ['bite (2)', 'Digit2', () => flight.attack('bite', ahead())],
+  ['breath (3)', 'Digit3', () => flight.attack('breath', ahead())], ['burst (4)', 'Digit4', () => flight.burst()]]);
+row('Mood', [['look at me (Z)', 'KeyZ', moves.look], ['snort (X)', 'KeyX', moves.snort]]);
+row('Other', [['auto (T)', 'KeyT', () => flight.setAuto(!mode().auto), () => mode().auto],
+  ['slow time (O)', 'KeyO', () => slow = slow === 1 ? .3 : 1, () => slow < 1], ['pause (P)', 'KeyP', () => playing = !playing, () => !playing],
+  ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);
 const help = document.createElement('div');
 bar.append(help);
+const HELD = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 addEventListener('keydown', e => {
-  if (!KEYS[e.code] || e.repeat || e.ctrlKey || e.metaKey) return;
-  e.preventDefault(); flight.sound(); KEYS[e.code]();
+  if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code] && !HELD.includes(e.code)) return;
+  e.preventDefault(); flight.sound();
+  if (HELD.includes(e.code)) held.add(e.code);
+  else if (!e.repeat) KEYS[e.code]();
 });
+addEventListener('keyup', e => held.delete(e.code));
+addEventListener('blur', () => held.clear());
 const hide = document.createElement('button');
 hide.id = 'hide'; hide.textContent = 'hide buttons';
 hide.onclick = () => hide.textContent = bar.classList.toggle('closed') ? 'show buttons' : 'hide buttons';
 bar.prepend(hide);
 
-// ---- the view: its own direction, behind the dragon. Where it looks is where the dragon is sent.
-let look = Math.PI / 2, tilt = 0, zoom = 1, on = true, moved = true;
-const AHEAD = 35;
+// ---- the view: its own direction, behind the dragon. Forward is where it looks.
+let look = Math.PI / 2, tilt = 0, zoom = 1, steering = false;
 const toward = (yaw, pitch, out = new THREE.Vector3()) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-const turnView = (yaw, pitch) => { look += yaw; tilt = THREE.MathUtils.clamp(tilt + pitch, -1, 1); moved = true; };
+const turnView = (yaw, pitch) => { look += yaw; tilt = THREE.MathUtils.clamp(tilt + pitch, -1, 1); };
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
@@ -105,22 +114,42 @@ addEventListener('resize', resize);
 new ResizeObserver(resize).observe(bar);
 resize();
 
+// where an attack goes: in front of the view, not wherever the dragon happens to be headed
+const ahead = () => toward(look, tilt).multiplyScalar(22).add(flight.at.pos);
+
 const aim = new THREE.Vector3(), dir = new THREE.Vector3(), focus = new THREE.Vector3();
-function place(dt, dragging) {
-  const at = flight.at, m = flight.mode;
-  // during a turn round or an attack the view comes round behind it, unless you are looking about
-  if (at.busy && !dragging) look += Math.atan2(Math.sin(at.course - look), Math.cos(at.course - look)) * (1 - Math.exp(-2.5 * dt));
-  // the target goes where you look; while flying on, it keeps ahead of it. A dive or an attack keeps the one it has.
-  if (moved || on && !at.busy && !at.diving && !m.hover) {
-    toward(look, tilt, aim).multiplyScalar(m.back ? -AHEAD : AHEAD).add(at.pos);
-    aim.y = Math.max(aim.y, 8);
-    flight.point(aim, moved);
-    moved = false;
+function place() {
+  const at = flight.at;
+  if (at.busy || at.diving) return;                        // a turn round, an attack or a dive keeps its target
+  const forward = held.has('KeyW'), backward = held.has('KeyS') && !forward, turning = held.has('KeyA') || held.has('KeyD');
+  const lift = (held.has('Space') ? 1 : 0) - (held.has('KeyC') ? 1 : 0);
+  const going = forward || keep || mode().glide;
+  if (going || backward || lift || turning) {
+    const far = backward ? -30 : going ? 35 : turning ? 8 : 0;
+    toward(look, forward || keep ? tilt : 0, aim).multiplyScalar(far).add(at.pos);
+    aim.y = Math.max(aim.y + lift * 18, 8);
+    flight.point(aim, true);
+    steering = true;
+  } else if (steering) {                                   // let go: it pulls up where it is and hovers
+    steering = false;
+    flight.point(aim.copy(at.vel).multiplyScalar(.4).add(at.pos), true);
   }
+}
+// the view turns with it, so that what was behind is now ahead
+function turnRound() {
+  const was = flight.at.course;
+  moves.turn();
+  if (flight.at.course !== was) turnView(flight.at.course - look, 0);
+}
+function dive() {
+  if (flight.at.busy) return moves.dive();
+  flight.point(toward(look, 0, aim).multiplyScalar(25).add(flight.at.pos).setY(Math.max(flight.at.pos.y - 28, 8)), true);
+  moves.dive();
 }
 let aside = 0;                                             // swung out during an attack, to see past its body
 function view(dt = .016) {
   const at = flight.at, far = 46 * zoom * Math.max(1, .9 / camera.aspect);
+  if (at.busy && !press?.dragged) look += Math.atan2(Math.sin(at.course - look), Math.cos(at.course - look)) * (1 - Math.exp(-2.5 * dt));
   aside += ((at.attacking ? .85 : 0) - aside) * (1 - Math.exp(-2.5 * dt));
   focus.copy(at.pos).y += 5;
   camera.position.copy(toward(look + aside, tilt - .24, dir)).multiplyScalar(-far).add(focus);
@@ -162,25 +191,22 @@ canvas.addEventListener('pointerup', e => {
   }
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { fingers.delete(e.pointerId); if (!fingers.size) press = null; });
-const held = new Set();
-addEventListener('keydown', e => { if (e.code.startsWith('Arrow')) { held.add(e.code); e.preventDefault(); } });
-addEventListener('keyup', e => held.delete(e.code));
-addEventListener('blur', () => held.clear());
-
 // ---- run
 function step(dt) {
-  const swing = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0);
-  const lift = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0);
-  if (swing || lift) turnView(swing * 1.6 * dt, lift * 1.1 * dt);
-  place(dt, !!press?.dragged || !!swing || !!lift);
+  const axis = (plus, minus) => (held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0);
+  const swing = THREE.MathUtils.clamp(axis('ArrowLeft', 'ArrowRight') + axis('KeyA', 'KeyD'), -1, 1), tip = axis('ArrowUp', 'ArrowDown');
+  if (swing || tip) turnView(swing * 1.3 * dt, tip * 1.1 * dt);
+  flight.reverse(held.has('KeyS') && !held.has('KeyW'));
+  flight.pace(held.has('ShiftLeft') || held.has('ShiftRight') ? 17 : easy ? 8 : 0);
+  place();
   for (let i = 0; i < 3; i++) flight.step(dt / 3);
   flight.draw(dt);
 }
 function show() {
   state.textContent = flight.state;
   for (const [b, on] of lit) b.classList.toggle('on', !!on());
-  const text = (mode().auto ? 'It decides how to get there; any move button takes over. ' : 'It does only the moves you press. ')
-    + 'Drag (or arrow keys) to look: it flies where you look. Click or tap to attack.';
+  const text = (mode().auto ? 'It decides how to get there. ' : 'Auto is off: it only turns round, backs up, dives or glides when told. ')
+    + 'Drag or arrow keys to look. Click or tap to attack.';
   if (help.textContent !== text) help.textContent = text;
 }
 const clock = new THREE.Clock();
@@ -191,4 +217,4 @@ renderer.setAnimationLoop(() => {
   show();
   renderer.render(scene, camera);
 });
-if (location.hash.includes('test')) window.pilot = {flight, turnView, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60); view(); }};
+if (location.hash.includes('test')) window.pilot = {flight, turnView, held, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60); view(); }};
