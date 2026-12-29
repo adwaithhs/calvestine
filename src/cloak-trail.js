@@ -7,7 +7,8 @@ export const BEND = .75;              // model units: below this the cloak lies 
 // and here the rest of the cloak turns down and trails along the surface. A short chain of points follows behind, held to whatever is underneath, so that the cloak goes round
 // corners after the body does, and swings round when you turn back.
 const LINKS = 9, LINK = .25;          // world units
-const CURVE = .85, STRETCH = 1;       // radius of the turn and how much the trailing part draws out, in model units
+const CURVE = .85, STRETCH = 1, FLATTEN = 2.8;       // radius of the turn, how much the trailing part draws out, and how far
+                                      // down the cloak it takes to be pressed flat (much less creases it), in model units
 export const HOVER = .3;              // the clear space kept between the surface and the cloak, in world units
 
 export function createCloakTrail(cloak, floor) {
@@ -24,10 +25,9 @@ export function createCloakTrail(cloak, floor) {
   // where a vertex resting at (x, y, z) goes, in the cloak's own space
   function spine(x, y, z, out) {
     const s = BEND - y, wide = 1 + Math.min(1, s / 2.2) * .25, ground = .07 - Math.min(0, z) * .16;
-    let lie;
+    const lie = THREE.MathUtils.smoothstep(s, 0, FLATTEN);
     if (s < arc) {
       const a = s / CURVE;
-      lie = Math.sin(a);
       c.set(0, BEND - CURVE * Math.sin(a), -CURVE * (1 - Math.cos(a)));
       front.set(0, -Math.sin(a), Math.cos(a));
       side.set(1, 0, 0);
@@ -41,7 +41,6 @@ export function createCloakTrail(cloak, floor) {
       t.subVectors(to.p, from.p).normalize();
       front.copy(n).negate();
       side.crossVectors(front, t).normalize();
-      lie = 1;
     }
     // towards the hem it lifts off and ripples, a little as it does when falling
     const tail = Math.min(1, Math.max(0, (s - arc) / 2));
