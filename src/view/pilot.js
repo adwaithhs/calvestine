@@ -1,5 +1,6 @@
 // Flying the dragon, to try out how it moves and attacks (dragon-flight.js). A test tool, not part of the game.
-// Third person: the camera follows it with a lag, and only the player turns it. WASD flies it; you drag to look round.
+// Third person: the camera follows it with a lag, from a side the player picks, and only the player turns it.
+// WASD flies it; you drag to look round.
 import * as THREE from 'three';
 import dragonGLB from '../../assets/models/dragon.glb';
 import {createDragon} from '../dragon.js';
@@ -15,7 +16,7 @@ canvas.style.cssText = 'position:fixed;inset:0;cursor:grab';
 document.body.prepend(canvas);
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 1, 900);
-addAtmosphere(scene);                                     // the game's sky and lights
+const sky = addAtmosphere(scene);                         // the game's sky and lights
 
 // ---- ground and pillars, so that movement and height can be seen. They repeat round the dragon: there is no edge.
 const TILE = 640;
@@ -51,7 +52,7 @@ function row(label, items) {
   for (const [name, key, run, on] of items) {
     const b = document.createElement('button');
     b.textContent = name;
-    b.title = `key: ${key.replace(/Key|Digit/, '')}`;
+    if (/^(Key|Digit)/.test(key)) b.title = `key: ${key.replace(/Key|Digit/, '')}`;
     b.onclick = () => { flight.sound(); run(); b.blur(); };     // blur: so that space does not press it again
     KEYS[key] = run;
     if (on) lit.push([b, on]);
@@ -60,9 +61,10 @@ function row(label, items) {
   bar.append(div);
   return div;
 }
-const KEYS = {}, moves = flight.moves, mode = () => flight.mode;
+const KEYS = {}, moves = flight.moves;
 const held = new Set();                                    // keys, or their buttons, that are down
-let keep = matchMedia('(pointer: coarse)').matches;
+const touch = matchMedia('(pointer: coarse)').matches;
+let keep = touch;                                          // fly on without a finger held down
 const SPEEDS = [['slow', 8], ['normal', 0], ['fast', 17]];    // 0 leaves the speed to the dragon
 let speed = 1;
 // a button that works while it is held, like its key
@@ -84,14 +86,28 @@ gear.textContent = 'speed: normal (Shift)';
 gear.onclick = () => { flight.sound(); shift(); gear.blur(); };
 KEYS.ShiftLeft = KEYS.ShiftRight = shift;
 fly.append(gear);
-row('Move', [['turn round (Q)', 'KeyQ', moves.turn], ['glide (E)', 'KeyE', moves.glide, () => mode().glide],
-  ['dive (F)', 'KeyF', dive, () => mode().dive], ['keep flying (R)', 'KeyR', () => keep = !keep, () => keep]]);
+if (touch) row('', [['keep flying', 'Keep', () => keep = !keep, () => keep]]);
+const below = new THREE.DirectionalLight(0xc9d6e6, 2);      // for the bottom view: the underside is in shadow otherwise
+below.position.set(10, -60, 15);
+below.visible = false;
+scene.add(below);
+// where the camera stands, as turns from the direction you look: it stays there until another is picked
+const VIEWS = {behind: [0, 0], front: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0],
+  top: [0, -1.5], bottom: [0, 1.5]};
+let side = 'behind';
+const views = row('View', []);
+for (const name of Object.keys(VIEWS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { side = name; b.blur(); };
+  lit.push([b, () => side === name]);
+  views.append(b);
+}
 row('Attack', [['claw (1)', 'Digit1', () => flight.attack('claw', ahead())], ['bite (2)', 'Digit2', () => flight.attack('bite', ahead())],
   ['breath (3)', 'Digit3', () => flight.attack('breath', ahead())], ['burst (4)', 'Digit4', () => flight.burst()]]);
 row('Mood', [['snort (X)', 'KeyX', moves.snort]]);
-row('Other', [['auto (T)', 'KeyT', () => flight.setAuto(!mode().auto), () => mode().auto],
-  ['slow time (O)', 'KeyO', () => slow = slow === 1 ? .3 : 1, () => slow < 1], ['pause (P)', 'KeyP', () => playing = !playing, () => !playing],
-  ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);
+row('Other', [['slow time (O)', 'KeyO', () => slow = slow === 1 ? .3 : 1, () => slow < 1],
+  ['pause (P)', 'KeyP', () => playing = !playing, () => !playing], ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);
 const help = document.createElement('div');
 bar.append(help);
 const HELD = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyC', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -132,10 +148,10 @@ function place() {
   if (at.busy || at.diving) return;                        // a turn round, an attack or a dive keeps its target
   const forward = held.has('KeyW'), backward = held.has('KeyS') && !forward, turning = held.has('KeyA') || held.has('KeyD');
   const lift = (held.has('Space') ? 1 : 0) - (held.has('KeyC') ? 1 : 0);
-  const going = forward || keep || mode().glide;
+  const going = forward || keep;
   if (going || backward || lift || turning) {
     const far = backward ? -30 : going ? 35 : turning ? 8 : 0;
-    toward(look, forward || keep ? tilt : 0, aim).multiplyScalar(far).add(at.pos);
+    toward(look, going ? tilt : 0, aim).multiplyScalar(far).add(at.pos);
     aim.y = Math.max(aim.y + lift * 18, 8);
     flight.point(aim, true);
     steering = true;
@@ -143,11 +159,6 @@ function place() {
     steering = false;
     flight.point(aim.copy(at.vel).multiplyScalar(.4).add(at.pos), true);
   }
-}
-function dive() {
-  if (flight.at.busy) return moves.dive();
-  flight.point(toward(look, 0, aim).multiplyScalar(25).add(flight.at.pos).setY(Math.max(flight.at.pos.y - 28, 8)), true);
-  moves.dive();
 }
 // The camera chases the dragon instead of being fixed to it, so its pushes and stops show on screen. It never turns or
 // shakes by itself.
@@ -157,9 +168,20 @@ function view(dt) {
   const at = flight.at, far = 46 * zoom * Math.max(1, .9 / camera.aspect);
   aim.copy(at.pos).y += 5;
   if (followed) focus.lerp(aim, 1 - Math.exp(-LAG * dt)); else { focus.copy(aim); followed = true; }
-  camera.position.copy(toward(look, tilt - .24, dir)).multiplyScalar(-far).add(focus);
-  camera.position.y = Math.max(camera.position.y, 3);
-  camera.lookAt(toward(look, tilt, dir).multiplyScalar(14).add(focus));
+  const [turn, pitch] = VIEWS[side], yaw = look + turn;
+  const slope = THREE.MathUtils.clamp(side === 'top' || side === 'bottom' ? pitch : tilt - .24, -1.5, 1.5);
+  camera.position.copy(toward(yaw, slope, dir)).multiplyScalar(-far).add(focus);
+  if (side !== 'bottom') camera.position.y = Math.max(camera.position.y, 3);
+  // from behind it looks a little past the dragon, from any other side straight at it
+  if (side === 'behind') camera.lookAt(toward(yaw, tilt, dir).multiplyScalar(14).add(focus));
+  else camera.lookAt(aim.copy(at.pos));
+  // under the ground (the bottom view, flying low): leave it all out, or it hides the dragon
+  const under = camera.position.y < 0;
+  grid.visible = !under;
+  for (const p of pillars) p.m.visible = !under;
+  sky.position.copy(camera.position);                      // or it is left behind after a long flight
+  below.visible = side === 'bottom';
+  sky.visible = side !== 'bottom';                         // overhead is near black: the plain slate shows it better
   const {x, z} = at.pos;
   ground.position.set(x, 0, z);
   grid.position.set(Math.round(x / 20) * 20, .05, Math.round(z / 20) * 20);
@@ -215,13 +237,12 @@ function readout() {
   return `${flight.state}\nspeed ${at.speed.toFixed(1)} (aims for ${i.planned})\nheight ${at.pos.y.toFixed(1)}\n` +
     `climb ${at.vel.y.toFixed(1)}\nheading ${(deg(i.yaw) % 360 + 360) % 360}\npitch ${deg(i.pitch)}  bank ${deg(i.bank)}\n` +
     `effort ${i.effort.toFixed(2)}  flap ${i.beat.toFixed(2)}  tuck ${i.fold.toFixed(2)}\ntarget ${at.target.distanceTo(at.pos).toFixed(0)} away\n` +
-    `camera ${focus.distanceTo(aim.copy(at.pos).setY(at.pos.y + 5)).toFixed(1)} behind\nauto ${mode().auto ? 'on' : 'off'}\n`;
+    `camera lag ${focus.distanceTo(aim.copy(at.pos).setY(at.pos.y + 5)).toFixed(1)}\n`;
 }
 function show() {
   state.textContent = flight.state;
   for (const [b, on] of lit) b.classList.toggle('on', !!on());
-  const text = (mode().auto ? 'It decides how to get there. ' : 'Auto is off: it only turns round, backs up, dives or glides when told. ')
-    + 'Drag or arrow keys to look. Click or tap to attack.';
+  const text = 'Drag or arrow keys to look. Click or tap to attack.';
   if (help.textContent !== text) help.textContent = text;
 }
 const clock = new THREE.Clock();

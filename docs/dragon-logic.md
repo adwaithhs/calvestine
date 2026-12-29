@@ -4,8 +4,9 @@ Written at the end of the work on the flight demo, and brought into the reposito
 numbers still match `assets/viewers/dragon.html` and `src/dragon-flight.js`. Where the code lives:
 [dragon-flight.md](dragon-flight.md).
 
-Changed since, on the pilot page: it flies in any direction, seen from behind, without the demo's background; the breath
-is lightning instead of fire; there is a charged burst (`4`). The attack keys and idle behaviour are as before.
+Changed since, on the pilot page: it flies in any direction, without the demo's background; the breath is lightning
+instead of fire; there is a charged burst (`4`); the view never jolts or turns by itself. The attack keys and idle
+behaviour are as before.
 
 The goal is a natural, heavy, proud creature. It is not an aerodynamic simulation. Numbers below are the current values.
 
@@ -18,6 +19,44 @@ give some leeway, but it must not move like a 3D paper cutout.
 - Still wings can only glide: they sink, and the sinking is what keeps it moving.
 - Stopping rears the body up with the wings forward. Flying backwards is done by beating.
 - Check any new move against this before calling it done.
+
+## What the owner asked for
+Said while the flight demo was being made (copied back by the owner, 29 Dec 2026). Only what the sections below do not
+already say, or say without the reason. Check changes against these too.
+
+**The whole body**
+- Flight only: no standing or walking animation.
+- Wings and limbs act with the body, never independently of it, and the centre of gravity has to work right.
+- Not every pose is horizontal: the flight animation has upright ones too.
+- The spine makes a streamlined curve, seen from the side.
+- The torso gives a little with the tail and neck (not much). The tail should look as if it is helping to balance.
+- Front legs must not look limp.
+
+**Wings**
+- Use all the room there is for a flap, without touching the body.
+- A sudden change of direction needs the matching wing movement.
+- Going from hover to plunge looked wrong because it was fast and nothing visibly drove it; the opposite looked fine
+  because a flap came with it.
+- No twitching (once they flickered between two poses).
+
+**Choosing how to move**
+- Easiest way first: for a point just below, flap slower instead of diving.
+- Fly backwards when that is easier than turning round, flying on and turning back.
+- It once seemed always to turn right, never left: watch for this.
+- The dive may be slower than expected (owner not sure).
+
+**Attacks**
+- A hulking figure, not an agile fighter: keep the claw strike's motion restrained, but with visible force.
+- The other hand moves too during a strike.
+- The hand must not bend back at an unnatural angle at the elbow.
+- The bite uses the neck muscles, and must not look as if it hurts the neck.
+
+**Character**
+- The head shows arrogance and disdain: always looking down on the target, above all in the bite.
+- The neck stays steady: little jerking up, down or sideways.
+
+Also noted then, low priority: the target sometimes jumped to the dragon's centre instead of following the mouse.
+The owner can run long simulations on their own machine if one is ever needed.
 
 ## The model
 - Disjoint convex solids on a skeleton. The fingers are the non-convex exception.
