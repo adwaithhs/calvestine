@@ -20,6 +20,19 @@ give some leeway, but it must not move like a 3D paper cutout.
 - Stopping rears the body up with the wings forward. Flying backwards is done by beating.
 - Check any new move against this before calling it done.
 
+## The feel: "Tyrant of the Skies"
+Owner, 29 Dec 2026: disdainful but graceful. The body is fluid and the head moves little, mostly looking down on its
+target (doing it literally expresses it best). Before this, tapping A and D made it look like a drunk elephant, mostly
+from the head: it turned more than the body did, and the torso was rigid.
+
+Discussed, and how it is done:
+- The head holds its own heading in the world, moving slowly and leading a turn; the neck takes up the body's swing.
+- The torso curves towards the turn, chest before waist, and each wingbeat runs from chest to tail.
+- Heavy: slower into and out of a turn and a bank.
+- Claude's reservations (owner invited them, has not yet judged): the torso should only move from a cause (wingbeat,
+  turn, strike), or it turns into wobble, which is the drunk look again; and a target above cannot be looked down on by
+  bowing the head, so there the disdain has to come from a raised chin, or from getting above it first.
+
 ## What the owner asked for
 Said while the flight demo was being made (copied back by the owner, 29 Dec 2026). Only what the sections below do not
 already say, or say without the reason. Check changes against these too.
@@ -94,7 +107,7 @@ Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fi
 
 | | Claw | Bite | Breath |
 |---|---|---|---|
-| Distance kept | close | close | far |
+| Distance kept | close | close | far, and well above |
 | Wind-up | 0.66 s | 0.72 s | 0.8 s |
 | Strike | 0.23 s | 0.19 s | 0.2 s, then 1 s of breath |
 | Recovery | 0.8 s | 0.75 s | 0.65 s |
@@ -113,6 +126,8 @@ like an egg).
 
 ## Neck and head
 - One neck posture in every non-attack state: an arched S with the head looking down.
+- The head's heading: `HEAD` in `src/dragon-flight.js` (how fast, how far the neck goes). It does not turn to what the
+  dragon is backing away from.
 - In a dive it dips a little with the body.
 - The head looks down its nose at the target, and holds steady while the body rocks.
 - Side-to-side swing is kept small, as for an animal with eyes on the sides of its head.

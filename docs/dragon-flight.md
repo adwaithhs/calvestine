@@ -67,8 +67,10 @@ still be told to do these (`setAuto`, `moves`), but the page no longer has contr
 - **Course** (`src/levels/dragon-course.js`): upright blocks as buildings and nine rings to fly through in order. Walls
   stop the dragon and a hit is counted. Buildings in front of the camera are seen through. `buildings` turns it on.
 - **Check** (`npm run check:dragon`, `src/check/dragon.js`): flies it without a screen and fails if the downstroke stops
-  pushing downward, the wings visibly make too little lift, a wing joint flickers, claw or jaws miss, or an effect is
-  left showing. The lift figure is a rough plate estimate, only good for comparing with level flight.
+  pushing downward, the wings visibly make too little lift, a wing joint flickers, the head swings nearly as much as the
+  body when steered left and right in turn, claw or jaws miss, or an effect is left showing. The lift figure is a rough plate estimate, only good for comparing with level flight.
+
+The A and D figure is how much the head turns against the body: it was about 1.3 before the head was steadied.
 
 ## How the movement is made
 

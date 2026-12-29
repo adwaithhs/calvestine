@@ -177,7 +177,7 @@ function attack(kind,at=target){
   const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),at:at.clone().setY(Math.max(at.y,LOW-4))};
   if(atk){queued=want;return}
   const head=flat(want.at.x-P.x,want.at.z-P.z)>2?Math.atan2(want.at.x-P.x,want.at.z-P.z):course;
-  atk={kind:want.kind,prey:want.at,head,stage:'approach',t:0,off:{along:{claw:4.5,bite:6,breath:11}[want.kind],up:{claw:0,bite:1.5,breath:-3}[want.kind]},hit:false,weight:0,arm:'_R',min:99};
+  atk={kind:want.kind,prey:want.at,head,stage:'approach',t:0,off:{along:{claw:4.5,bite:6,breath:11}[want.kind],up:{claw:0,bite:1.5,breath:-6}[want.kind]},hit:false,weight:0,arm:'_R',min:99};
   prey.position.copy(atk.prey);prey.visible=true;prey.scale.setScalar(1);sfx.growl()}
 // where the body has to be for the claw, jaws or breath to reach the prey
 const station=out=>out.set(atk.prey.x-Math.sin(atk.head)*atk.off.along,atk.prey.y-atk.off.up,atk.prey.z-Math.cos(atk.head)*atk.off.along);
@@ -445,7 +445,7 @@ function step(dt){
     const moving=Math.hypot(want.x,want.z)>2.5;
     const goal=atk&&atk.stage==='strike'?atk.head:backing?course:moving?Math.atan2(want.x,want.z):course;
     let err=wrap(goal-yaw);if(!atk&&spin&&Math.abs(err)>2.4&&Math.sign(err)!==spin)err+=spin*Math.PI*2;
-    yawRate+=(clamp(err*2.2,-1.9,1.9)-yawRate)*ease(4,dt);yaw=wrap(yaw+yawRate*dt);
+    yawRate+=(clamp(err*2,-1.6,1.6)-yawRate)*ease(2.6,dt);yaw=wrap(yaw+yawRate*dt);
     lead=clamp(err,-1,1);
     bankGoal=clamp(Math.atan(yawRate*hs/G),-50*r,50*r);
     const climb=Math.atan2(V.y,hs+1.5);
@@ -458,7 +458,7 @@ function step(dt){
     if(u>1.15||man||!plan.dive&&u<.34)tip=null}
   // turning momentum lasts only as long as the turn does: shortly after it settles, either way is open again
   if(Math.abs(yawRate)>.6){spin=Math.sign(yawRate);spinAge=0}else if((spinAge+=dt)>.35)spin=0;
-  bank+=(bankGoal-bank)*ease(5,dt);
+  bank+=(bankGoal-bank)*ease(3,dt);
   pitch=soft('pitch',pitchGoal,tip?40:14,.9,dt);
   // ---- what the wings have to supply
   const need=want.clone().sub(V).multiplyScalar(man?1.6:1.2);if(!plan.dive)need.y+=want.y*.55;need.clampLength(0,22);if(need.y<0)need.y*=1.5;
@@ -491,7 +491,7 @@ function step(dt){
   if(atk&&atk.stage==='strike'&&atk.kind!=='breath'){const u=atk.t,go=sm(WIND*.8,WIND+.08,u)*(1-sm(WIND+STRIKE+HOLD*.5,WIND+STRIKE+HOLD+.15,u));
     // the lunge steers by the claw or jaws, so that it is they that arrive on the spot
     const gap=atk.prey.clone().sub(tip_of(atk,new THREE.Vector3()));
-    F.addScaledVector(gap.multiplyScalar(atk.kind==='claw'?30:40).addScaledVector(V,atk.kind==='claw'?-9:-11).clampLength(0,G*(atk.kind==='claw'?4:5)),go)}
+    F.addScaledVector(gap.multiplyScalar(atk.kind==='claw'?38:40).addScaledVector(V,atk.kind==='claw'?-10:-11).clampLength(0,G*5),go)}
   A.lerp(F,ease(20,dt));V.addScaledVector(F,dt);P.addScaledVector(V,dt);
   if(beat>.3&&phaseWas<.12&&phase>=.12)sfx.flap(clamp(beat*effort*.5,.12,.9));
   pose(dt,cruise,lead,fwd);
@@ -518,7 +518,7 @@ function pose(dt,cruise,lead,fwd){
   const level_=clamp(-pitch*STROKE.share,0,STROKE.most*r)*beat*(1-brake)*(1-fold);
   if(level_>.001){stroke_.setFromAxisAngle(X_,level_);for(const S of ['_L','_R'])bones['wing'+S].quaternion.premultiply(stroke_)}
   const g=clamp((A.y)/G,-1.2,1.2),f=clamp(A.dot(fwd)/G,-1.2,1.2),hang=1-cruise;
-  const turn=soft('turn',yawRate,26,.45,dt),lk=soft('look',clamp(lead,-.55,.55),14,1,dt)/r;
+  const turn=soft('turn',yawRate,18,.85,dt),lk=soft('look',clamp(lead,-.55,.55),14,1,dt)/r;
   const set=(n,x,y=0,z=0)=>bones[n].rotation.set(x*r,y*r,z*r);
   // tail: counterweight and rudder. One signal starts at the hips and travels down to the tip.
   const pr=(pitch-lastPitch)/Math.max(dt,1e-4);lastPitch=pitch;
@@ -532,11 +532,17 @@ function pose(dt,cruise,lead,fwd){
   [.34,.28,.22,.18].forEach((w,i)=>{const n='tail'+(i+1),s=sp[n]||(sp[n]={p:px,y:yx,z:zx}),k=ease(11,dt);
     s.p+=(px-s.p)*k;s.y+=(yx-s.y)*k;s.z+=(zx-s.z)*k;px=s.p;yx=s.y;zx=s.z;
     set(n,s.p*w*(i<2?1:1.15),s.y*w*1.1,s.z*w)});
-  const bend=sp.tail1?sp.tail1.y:0;
-  bones.waist.rotation.set((clamp(-pitchSig*.04,-2,2)+Math.sin(phase*6.283-.6)*2*beat+3*cruise)*r,clamp(-bend*.16+lk*.07,-7,7)*r,0);
-  bones.chest.rotation.set((-Math.sin(phase*6.283-.2)*2.4*beat)*r,clamp(lk*.09+bend*.06,-6,6)*r,clamp(-bank/r*.08,-4,4)*r);
+  // The torso is what moves: it curves towards where the head is going, chest first and waist after it, and each
+  // wingbeat runs down it from the chest to the tail.
+  const curve_=clamp(wrap(headYaw-yaw)/r*.5,-15,15),cy=soft('cy',curve_,14,.9,dt),wy=soft('wy',cy,10,.9,dt);
+  const wave=phase*6.283,much=beat*clamp(.5+.5*effort,.5,1.2)*(1-.75*reverse);   // quieter when backing: the wings work hardest then
+  bones.waist.rotation.set((clamp(-pitchSig*.06,-3,3)+Math.sin(wave-1.5)*4.5*much+3*cruise)*r,wy*r,clamp(bank/r*.06,-3,3)*r);
+  bones.chest.rotation.set((-Math.sin(wave-.3)*5*much)*r,cy*r,clamp(-bank/r*.14,-7,7)*r);
+  // the wings ride on the chest: take the torso's rocking out of their stroke
+  stroke_.setFromAxisAngle(X_,-(bones.chest.rotation.x+bones.waist.rotation.x-3*cruise*r)*beat);
+  for(const S of ['_L','_R'])bones['wing'+S].quaternion.premultiply(stroke_);
   const leg=soft('leg',g*8+f*14,38,.38,dt),arm=soft('arm',g*6+f*9,52,.45,dt),paw=soft('paw',g*3,30,.9,dt);
-  const swing=soft('swing',turn*6,30,.4,dt);
+  const swing=soft('swing',turn*3.5,22,.8,dt);
   swim+=dt*Math.PI*2*(.55+.2*cruise);
   const stroke=(1-fold)*(1-brake);
   for(const [S,s] of [['_L',1],['_R',-1]]){
@@ -547,13 +553,13 @@ function pose(dt,cruise,lead,fwd){
     set('paw'+S,lerp(30,46,cruise)+paw-brake*14-reach*3+recover*4);set('fingers'+S,-brake*7);set('thumb'+S,brake*6);
   }
   // head leads the turn and stays level; the neck soaks up the bob
-  const bob=soft('neck',g*1.2,40,.9,dt),stretch=cruise*(1-brake);
-  set('neck1',lerp(12,3,stretch)+bob,lk*.13);set('neck2',lerp(10,-18,stretch)+bob*.3,lk*.12);
-  set('neck3',lerp(8,-4,stretch)-bob*.6,lk*.08);set('head',lerp(2,7,stretch)-bob*.7-(pitch/r+lerp(48,0,stretch))*.35,lk*.06,-bank/r*.9);
+  const bob=soft('neck',g*.4,40,.9,dt),stretch=cruise*(1-brake);
+  set('neck1',lerp(12,3,stretch)+bob);set('neck2',lerp(10,-18,stretch)+bob*.3);
+  set('neck3',lerp(8,-4,stretch)-bob*.6);set('head',lerp(2,7,stretch)-bob*.7-(pitch/r+lerp(48,0,stretch))*.35,0,-bank/r*.9);
   set('jaw',brake*16);
   // the neck takes up the body's rocking, so that the head rides level
   pitchSlow+=(pitch-pitchSlow)*ease(2.5,dt);
-  bones.neck1.rotation.x-=clamp((pitch-pitchSlow)+bones.chest.rotation.x+bones.waist.rotation.x-3*cruise*r,-16*r,16*r)*.85;
+  bones.neck1.rotation.x-=clamp((pitch-pitchSlow)+bones.chest.rotation.x+bones.waist.rotation.x-3*cruise*r,-20*r,20*r);
   attackPose();
   idlePose();
   carriage();
@@ -561,12 +567,31 @@ function pose(dt,cruise,lead,fwd){
   clearWings(dt);
   root.rotation.set(pitch,yaw,-bank,'YXZ');
   const com=centreOfMass();root.position.copy(P).sub(com);root.updateMatrixWorld(true);
+  steady(dt);
   gaze(dt);
   snortNod();
   reach();
   rebound();
   warnings(dt);
   breathe(dt);
+}
+// The head holds a heading of its own in the world: it goes to where the dragon is going, smoothly and not fast, and
+// stays there while the body swings under it. The neck takes up the difference.
+let headYaw=90*r;
+const HEAD={rate:.55,follow:.9,reach:55},UP=new THREE.Vector3(0,1,0);
+function steady(dt){
+  const to=atk?atk.prey:target,far=flat(to.x-P.x,to.z-P.z)>6;
+  const bearing=Math.atan2(to.x-P.x,to.z-P.z);
+  const goal=man?man.to:far&&Math.abs(off(bearing,course))<100*r?bearing:course;        // not at what it is backing away from
+  headYaw=wrap(headYaw+clamp(wrap(goal-headYaw)*ease(HEAD.follow,dt),-HEAD.rate*dt,HEAD.rate*dt));
+  headYaw=wrap(yaw+clamp(wrap(headYaw-yaw),-HEAD.reach*r,HEAD.reach*r));       // as far as the neck goes
+  const w=(1-strikeShape()[1])*(1-glance);
+  nose.set(0,0,1).applyQuaternion(bones.head.getWorldQuaternion(hq));
+  const err=wrap(headYaw-Math.atan2(nose.x,nose.z))*w;
+  const q=new THREE.Quaternion(),pq=new THREE.Quaternion();
+  for(const [n,share] of [['neck1',.25],['neck2',.25],['neck3',.25],['head',.25]]){
+    const bone=bones[n];bone.parent.getWorldQuaternion(pq);q.setFromAxisAngle(UP,err*share);
+    bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));bone.updateWorldMatrix(false,true)}
 }
 // carriage of the head: always looking down the nose, at the thing below if there is one. Held steady in the world.
 const nose=new THREE.Vector3(),eyeAt=new THREE.Vector3(),hq=new THREE.Quaternion();
@@ -595,7 +620,7 @@ return {
   point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
   // put it somewhere afresh: at pos, moving at vel and facing that way
-  place(pos,vel){P.copy(pos);V.copy(vel);A.set(0,0,0);yaw=course=Math.atan2(vel.x,vel.z);yawRate=pitch=bank=0;spin=0;
+  place(pos,vel){P.copy(pos);V.copy(vel);A.set(0,0,0);yaw=course=headYaw=Math.atan2(vel.x,vel.z);yawRate=pitch=bank=0;spin=0;
     atk=queued=man=tip=null;burstAt=null;prey.visible=false;target.copy(pos).addScaledVector(vel,2);mouse.copy(target)},
   // turn the head to a point, or back again with null
   lookAt(at){watched=!!at;if(at)watch.copy(at)},

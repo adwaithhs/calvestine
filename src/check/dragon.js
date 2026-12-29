@@ -13,6 +13,7 @@ const LIMITS = {
   lift: .6,           // lift the wings visibly make, against level flight
   twitch: 2,          // times a second a wing joint jumps one way and straight back
   miss: 1.6,          // claw and jaws: how near the target they must come
+  head: .85,          // steering left and right in turn: how much the head turns, against the body (it should be steadier)
 };
 let seed = 1;
 Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;     // the same every run
@@ -97,6 +98,26 @@ for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], 
   console.log(name.padEnd(14) + (r.down.toFixed(2) + check(name, 'downstroke share', r.down.toFixed(2), r.down >= LIMITS.down)).padEnd(13) +
     (lift.toFixed(2) + check(name, 'lift', lift.toFixed(2), lift >= LIMITS.lift)).padEnd(7) +
     r.twitch.toFixed(1) + check(name, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch));
+}
+
+// left and right in turn, as when A and D are tapped one after the other
+{
+  start();
+  let view = Math.PI / 2, prev = null, head = 0, body = 0;
+  for (let i = 0; i < 720; i++) {
+    if (i > 120) view += (Math.floor(i / 36) % 2 ? -1 : 1) * 1.3 / 60;
+    flight.point(V3(flight.at.pos.x + Math.sin(view) * 8, flight.at.pos.y, flight.at.pos.z + Math.cos(view) * 8), true);
+    for (let k = 0; k < 3; k++) flight.step(1 / 180);
+    flight.draw(1 / 60);
+    scene.updateMatrixWorld(true);
+    const d = V3(0, 0, 1).applyQuaternion(bone('head').getWorldQuaternion(new THREE.Quaternion())),
+      now = [Math.atan2(d.x, d.z), flight.info.yaw], turn = k => Math.abs(Math.atan2(Math.sin(now[k] - prev[k]), Math.cos(now[k] - prev[k])));
+    if (prev && i > 120) { head += turn(0); body += turn(1); }
+    prev = now;
+  }
+  const ratio = head / body;
+  console.log(`\nsteering left and right in turn: head turns ${ratio.toFixed(2)} times as much as the body` +
+    check('zigzag', 'head turning against body', ratio.toFixed(2), ratio <= LIMITS.head));
 }
 
 console.log('\nattacks       miss    twitches/s   effects left   moved after');
