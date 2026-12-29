@@ -34,12 +34,9 @@ textarea{background:var(--black);color:var(--text);border:1px solid var(--line);
 .rule{display:flex;align-items:center;gap:12px;color:var(--red);margin:14px 0}
 .rule::before,.rule::after{content:'';flex:1;height:2px;background:var(--line)}
 /* a pane's title bar */
-.titlebar{background:linear-gradient(90deg,var(--red-deep),var(--red-night) 55%,var(--black));border-bottom:1px solid var(--black);color:var(--bright)}
+.titlebar{background:var(--black);border-bottom:2px solid var(--red-mid);color:var(--bright)}
 /* a floating block of information */
 .chip{background:var(--veil);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px}
-/* the on-screen stick for flying */
-.stick{position:fixed;width:120px;height:120px;border-radius:50%;background:#0b0f13aa;border:1px solid var(--line);box-shadow:inset 0 0 0 6px #1a1e2488;touch-action:none}
-.knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--red-deep);border:2px solid var(--red);pointer-events:none}
 .boot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;padding:9px 16px;font-size:14px;color:var(--bright);pointer-events:none}
 </style>
 <style>
@@ -54,6 +51,7 @@ header a{color:var(--bright)} header b{font:700 20px var(--serif);line-height:1}
 #bar .label{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);min-width:64px}
 #bar div:has(input[type=range]) .label{width:112px}
 #bar input[type=range]{flex:1;min-width:120px;max-width:320px;min-height:36px}
+#bar .state{margin-left:auto;font-weight:700;color:var(--bright)}
 #bar textarea{width:100%;font:12px monospace;user-select:text;-webkit-user-select:text}
 button{padding:4px 12px;min-height:36px}
 </style>

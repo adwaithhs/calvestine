@@ -45,12 +45,9 @@ textarea{background:var(--black);color:var(--text);border:1px solid var(--line);
 .rule{display:flex;align-items:center;gap:12px;color:var(--red);margin:14px 0}
 .rule::before,.rule::after{content:'';flex:1;height:2px;background:var(--line)}
 /* a pane's title bar */
-.titlebar{background:linear-gradient(90deg,var(--red-deep),var(--red-night) 55%,var(--black));border-bottom:1px solid var(--black);color:var(--bright)}
+.titlebar{background:var(--black);border-bottom:2px solid var(--red-mid);color:var(--bright)}
 /* a floating block of information */
 .chip{background:var(--veil);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px}
-/* the on-screen stick for flying */
-.stick{position:fixed;width:120px;height:120px;border-radius:50%;background:#0b0f13aa;border:1px solid var(--line);box-shadow:inset 0 0 0 6px #1a1e2488;touch-action:none}
-.knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--red-deep);border:2px solid var(--red);pointer-events:none}
 .boot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;padding:9px 16px;font-size:14px;color:var(--bright);pointer-events:none}
 </style><style>/* the shared look, laid over the two earlier model demos, which bring their own page styles */
 #hud,#ui{background:var(--veil);border:1px solid var(--line);border-top:2px solid var(--red-mid);border-radius:3px;padding:8px 12px;color:var(--text)}

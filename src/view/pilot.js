@@ -1,97 +1,114 @@
-// Flying the dragon, to try out how it moves (dragon-flight.js) and attacks. A test tool, not part of the game.
+// Flying the dragon, to try out how it moves and attacks (dragon-flight.js). A test tool, not part of the game.
+// Seen from the side, as in the flight demo: it flies to the pointer, and a click or tap attacks that spot.
 import * as THREE from 'three';
 import dragonGLB from '../../assets/models/dragon.glb';
+import skySVG from '../../assets/sky.svg';
 import {createDragon} from '../dragon.js';
-import {createDragonFlight, FLIGHT} from '../dragon-flight.js';
+import {createDragonFlight} from '../dragon-flight.js';
 import {load} from '../load.js';
-import {createStage} from './stage.js';
 
-const stage = createStage({distance: 40});
-const bar = document.getElementById('bar');
-bar.querySelector('div').hidden = true;                    // the stage's fixed viewpoints: these are about a still model
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const canvas = renderer.domElement;
+canvas.style.cssText = 'position:fixed;inset:0;cursor:crosshair';
+document.body.prepend(canvas);
+document.body.style.background = 'none';                  // the sky is behind the canvas
+document.body.insertAdjacentHTML('afterbegin', skySVG);
+const sky = document.getElementById('bg');
+sky.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1';
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 500);
+const sun = new THREE.DirectionalLight(0xffdcb8, 2.1);
+sun.position.set(6, 8, 5);
+scene.add(new THREE.HemisphereLight(0xe4e8ff, 0x8a78a8, 2), sun);
+
 const dragon = createDragon(await load(dragonGLB));
-const rig = new THREE.Group(), MIDDLE = 3;                  // it turns and tips about its middle, not its feet
-dragon.group.position.y = -MIDDLE; rig.add(dragon.group); stage.scene.add(rig);
-const flight = createDragonFlight(), S = flight.S;
+const flight = createDragonFlight({dragon, scene, cam: camera, sky: [1, 2, 3].map(i => document.getElementById('ridge' + i))});
 
-// ground and pillars, only so that movement can be seen
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x7a5c66}));
-ground.position.y = -.5;
-const grid = new THREE.GridHelper(1600, 80, 0x5a4252, 0x5a4252);
-grid.position.y = -.4;
-stage.scene.add(ground, grid);
-const stone = new THREE.MeshLambertMaterial({color: 0x9a8290, flatShading: true});
-for (let i = 0; i < 90; i++) {
-  const r = n => Math.abs((Math.sin(i * 91.7 + n) * 43758.5453) % 1);
-  const high = 4 + r(1) * 22, pillar = new THREE.Mesh(new THREE.BoxGeometry(3 + r(2) * 4, high, 3 + r(3) * 4), stone);
-  const far = 45 + r(4) * 280, round = r(5) * Math.PI * 2;
-  pillar.position.set(Math.cos(round) * far, high / 2 - .5, Math.sin(round) * far);
-  stage.scene.add(pillar);
+let zoom = 1;
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  const t = Math.tan(17.5 * Math.PI / 180), distance = Math.max(68, 34 / (t * camera.aspect)) * zoom;
+  camera.position.set(0, distance * .08, distance);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+  flight.bounds(t * distance * camera.aspect, t * distance);
 }
+const rezoom = by => { zoom = THREE.MathUtils.clamp(zoom * by, .6, 2); resize(); };
+addEventListener('resize', resize);
+resize();
 
-// ---- controls: a stick for turn and climb (or the arrow keys, WASD), a slider for speed
-const stick = document.createElement('div'), knob = document.createElement('div');
-stick.className = 'stick'; knob.className = 'knob';
-stick.style.left = '16px';
-stick.append(knob); document.body.append(stick);
-new ResizeObserver(() => stick.style.bottom = bar.offsetHeight + 14 + 'px').observe(bar);
-const push = {x: 0, y: 0}, clamp = v => THREE.MathUtils.clamp(v, -1, 1);
-function lean(e) {
-  if (e) {
-    const box = stick.getBoundingClientRect();
-    let x = (e.clientX - box.x - 60) / 45, y = (box.y + 60 - e.clientY) / 45;
-    const over = Math.max(1, Math.hypot(x, y));
-    push.x = x / over; push.y = y / over;
-  } else push.x = push.y = 0;
-  knob.style.transform = `translate(${push.x * 35}px,${-push.y * 35}px)`;
+// ---- buttons and keys
+const bar = document.getElementById('bar');
+const state = document.createElement('b');
+state.className = 'state';
+let playing = true, slow = 1;
+function row(items) {
+  const div = document.createElement('div');
+  for (const [name, run] of items) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => { flight.sound(); run(b); b.blur(); };     // blur: so that space does not press it again
+    div.append(b);
+  }
+  bar.append(div);
+  return div;
 }
-stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); lean(e); };
-stick.onpointermove = e => stick.hasPointerCapture(e.pointerId) && lean(e);
-stick.onpointerup = stick.onpointercancel = () => lean(null);
-const keys = new Set();
-addEventListener('keydown', e => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); });
-addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-const held = (a, b) => keys.has(a) || keys.has(b) ? 1 : 0;
+const toggleSlow = () => slow = slow === 1 ? .3 : 1, togglePause = () => playing = !playing;
+row([['1 claw', () => flight.attack('claw')], ['2 bite', () => flight.attack('bite')],
+  ['3 lightning breath', () => flight.attack('breath')], ['4 charged burst', () => flight.burst()]]);
+row([['slow', toggleSlow], ['pause', togglePause], ['mute', () => flight.mute()]]).append(state);
+bar.append(Object.assign(document.createElement('div'),
+  {textContent: 'The dragon flies to the pointer (or your finger). Click or tap to attack that spot. Scroll or pinch to zoom.'}));
 
-const speed = Object.assign(document.createElement('input'), {type: 'range', min: 0, max: 1, step: .01, value: .35});
-const read = document.createElement('span');
-stage.row('Speed', []).append(speed, read);
+const KEYS = {Digit1: () => flight.attack('claw'), Digit2: () => flight.attack('bite'), Digit3: () => flight.attack('breath'),
+  Digit4: () => flight.burst(), KeyS: toggleSlow, KeyM: () => flight.mute(), Space: togglePause};
+addEventListener('keydown', e => {
+  if (!KEYS[e.code] || e.repeat) return;
+  e.preventDefault(); flight.sound(); KEYS[e.code]();
+});
 
-const LENGTH = 3;                                          // seconds a warning takes to build up
-let warning = null, view = 'chase';
-const begin = kind => warning = {kind, t: 0};
-stage.row('Attack', [['lightning breath', () => begin('breath')], ['charged burst', () => begin('burst')]]);
-// where the camera sits, as seen by the dragon. free: drag to look round
-const VIEWS = {chase: [0, .3, -1], side: [1, .15, 0], front: [0, .15, 1], top: [0, 1, -.01], free: null};
-stage.row('Camera', Object.keys(VIEWS).map(name => [name, () => view = name]));
-stage.row('Dragon', [['start again', () => { flight.reset(); warning = null; speed.value = .35; }]]);
-
-// further off on a narrow (upright phone) screen, to keep the wings in
-const far = () => 56 * Math.max(1, .9 / stage.camera.aspect);
-const target = new THREE.Vector3(), offset = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-function place(dt) {
-  rig.position.copy(S.P).y += MIDDLE;
-  rig.rotation.set(-S.pitch, S.yaw, S.bank, 'YXZ');
-  target.copy(rig.position);
-  if (!VIEWS[view]) return stage.follow(target);
-  offset.set(...VIEWS[view]).normalize().multiplyScalar(far()).applyAxisAngle(UP, S.yaw);
-  // swings round smoothly behind a turning dragon, and after a change of view
-  stage.follow(target);
-  stage.camera.position.lerp(offset.add(target), 1 - Math.exp(-5 * dt));
+// ---- pointer: one finger (or the mouse) steers and taps, two fingers zoom
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), spot = new THREE.Vector3();
+function point(e) {
+  ray.setFromCamera({x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2}, camera);
+  if (ray.ray.intersectPlane(plane, spot)) flight.point(spot.x, spot.y);
 }
-stage.follow(target.copy(S.P).setY(S.P.y + MIDDLE));
-stage.camera.position.set(...VIEWS.chase).normalize().multiplyScalar(far()).add(target);
+const fingers = new Map();
+let pinch = 0, press = null;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+canvas.addEventListener('wheel', e => rezoom(1 + e.deltaY * .001), {passive: true});
+canvas.addEventListener('pointerdown', e => {
+  flight.sound();
+  if (e.pointerType === 'touch') fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size > 1) { pinch = spread(); press = null; return; }
+  point(e);
+  press = [e.clientX, e.clientY, performance.now()];
+});
+canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size < 2) return point(e);
+  const d = spread();
+  rezoom(pinch / Math.max(d, 1));
+  pinch = d;
+});
+canvas.addEventListener('pointerup', e => {
+  if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 10 && performance.now() - press[2] < 400) flight.attack();
+  press = null;
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => fingers.delete(e.pointerId));
 
-function step(dt, real = dt) {
-  const turn = clamp(push.x + held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA'));
-  const climb = clamp(push.y + held('ArrowUp', 'KeyW') - held('ArrowDown', 'KeyS'));
-  flight.update(dt, {turn, climb, throttle: +speed.value});
-  if (warning && (warning.t += dt / LENGTH) >= 1) warning = null;
-  dragon.warn(warning);
-  dragon.animate(dt, S.rise / FLIGHT.climb);                // it beats its wings unless sinking
-  place(real || .016);                                      // the camera still answers while paused
-  read.textContent = `${S.speed.toFixed(0)} fast, ${S.P.y.toFixed(0)} high, ${S.rise < -.15 * FLIGHT.climb ? 'gliding' : 'flapping'}`;
+// ---- run
+function step(dt) {
+  for (let i = 0; i < 3; i++) flight.step(dt / 3);
+  flight.draw(dt);
+  state.textContent = flight.state;
 }
-stage.start(step);
-if (location.hash.includes('test')) window.pilot = {S, step, keys};
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05) * slow;
+  if (playing && dt && !window.manual) step(dt);
+  renderer.render(scene, camera);
+});
+if (location.hash.includes('test')) window.pilot = {flight, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60); }};

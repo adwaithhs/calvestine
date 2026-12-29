@@ -89,6 +89,8 @@ export function createDragon(gltf) {
       for (let i = 1; i < 5; i++) bend('tail' + i, .18 * k);
     }
   }
+  // for something that sets the bones itself every frame (dragon-flight.js): lay the warning's pose over it
+  function overlay() { posed.length = 0; pose(); }
   const effects = createWarnings(gltf.scene, gltf.scene.getObjectByName('head'));
   effects(null);
   function warn(next) { warning = next; effects(next); }
@@ -116,7 +118,7 @@ export function createDragon(gltf) {
     for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); part.visible = false; lit.delete(part); }
   }
 
-  return {group, parts, animate, warn, nearest, flash, fade};
+  return {group, parts, animate, overlay, warn, nearest, flash, fade};
 }
 
 const tmp = V(), best = V();

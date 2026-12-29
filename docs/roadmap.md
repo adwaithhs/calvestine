@@ -16,7 +16,8 @@
 The dragon has only been tried in open sky. The controller is a test tool for its logic; the final game will probably
 not have a playable dragon.
 
-- [ ] Controller UI for the dragon (first version in: pilot.html; owner to try)
+- [ ] Controller UI for the dragon: pilot.html now runs the flight demo's flying and attacks on the game's dragon, with
+      lightning breath and the charged burst (owner to try). The game's own dragon still uses its simple wing clips
 - [ ] Have it move through a place like the game scene
 - [ ] Walking all over the moving dragon, tested on its own course like this one
 
@@ -55,6 +56,7 @@ All of its attacks are themed around lightning.
 
 ## Revisit later
 
+- [ ] Typography and text alignment across the pages
 - [ ] Blink and attack animation
 - [ ] Blink effect: chains and blood imploding and exploding
 - [ ] Better warning visuals for the two attacks

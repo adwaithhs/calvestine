@@ -28,7 +28,7 @@ To rebuild the models after changing a viewer in `assets/viewers/`:
 
 | Folder | Holds |
 |---|---|
-| `src/` | Code. `dragon.js` + `warnings.js` and `hero.js` + `motion.js` are the two characters; `play.js` and `movement.js` are what the game and the obstacle course share; `levels/` holds the two levels; `view/` holds the view pages; `pages/` the HTML |
+| `src/` | Code. `dragon.js` + `warnings.js` and `hero.js` + `motion.js` are the two characters; `dragon-flight.js` is how the dragon flies and attacks (tried on the pilot page); `play.js` and `movement.js` are what the game and the obstacle course share; `levels/` holds the two levels; `view/` holds the view pages; `pages/` the HTML |
 | `assets/models/` | The dragon and wraith as `.glb` (they open in Blender) |
 | `assets/viewers/` | The model viewers the `.glb` files are exported from |
 | `scripts/` | Build and model export |
