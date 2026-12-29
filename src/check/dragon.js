@@ -13,6 +13,7 @@ const LIMITS = {
   lift: .6,           // lift the wings visibly make, against level flight
   twitch: 2,          // times a second a wing joint jumps one way and straight back
   miss: 1.6,          // claw and jaws: how near the target they must come
+  above: 4,           // claw and bite: how far above the target it gets before coming down on it
   head: .85,          // steering left and right in turn: how much the head turns, against the body (it should be steadier)
 };
 let seed = 1;
@@ -47,7 +48,7 @@ function push(dt) {
 // Runs for some seconds, keeping the target where `aim` says, and measures.
 function run(seconds, aim) {
   const tip = bone('wingtip_L'), was = joints.map(j => j.quaternion.clone()), turned = joints.map(() => V3());
-  let prev = null, down = 0, along = 0, lift = 0, twitch = 0, miss = null;
+  let prev = null, down = 0, along = 0, lift = 0, twitch = 0, miss = null, peak = -Infinity;
   faces.forEach(f => f.was = null);
   const dt = 1 / 60;
   for (let i = 0; i < seconds * 60; i++) {
@@ -56,6 +57,7 @@ function run(seconds, aim) {
     flight.draw(dt);
     scene.updateMatrixWorld(true);
     if (flight.miss !== null) miss = flight.miss;
+    peak = Math.max(peak, flight.at.pos.y);
     const w = tip.localToWorld(V3()).sub(flight.at.pos), yaw = flight.info.yaw;
     if (prev) {
       const d = w.clone().sub(prev);
@@ -71,7 +73,7 @@ function run(seconds, aim) {
       was[n].copy(j.quaternion);
     });
   }
-  return {down: down / (down + along), lift: lift / (seconds * 60), twitch: twitch / seconds, miss};
+  return {down: down / (down + along), lift: lift / (seconds * 60), twitch: twitch / seconds, miss, peak};
 }
 
 function effectsLeft() {
@@ -100,6 +102,21 @@ for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], 
     r.twitch.toFixed(1) + check(name, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch));
 }
 
+// claw and bite from all sorts of starts: they must still arrive
+{
+  let missed = 0, worst = 0;
+  for (let t = 0; t < 40; t++) {
+    start();
+    run(1 + t * .11, at => V3(at.pos.x + 8, at.pos.y, at.pos.z + (t % 3 - 1) * 5));
+    const a = (t % 5 - 2) * .5, yaw = flight.info.yaw + a, far = 10 + t % 24, at = flight.at.pos;
+    flight.attack(t % 2 ? 'bite' : 'claw', V3(at.x + Math.sin(yaw) * far, Math.max(8, at.y + (t % 4 - 2) * 5), at.z + Math.cos(yaw) * far));
+    const m = run(12, null).miss ?? 99;
+    worst = Math.max(worst, m);
+    if (m >= LIMITS.miss) missed++;
+  }
+  console.log(`\nclaw and bite from 40 starts: ${missed} missed, worst ${worst.toFixed(2)}` + check('many starts', 'missed', missed, !missed));
+}
+
 // left and right in turn, as when A and D are tapped one after the other
 {
   start();
@@ -120,18 +137,20 @@ for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], 
     check('zigzag', 'head turning against body', ratio.toFixed(2), ratio <= LIMITS.head));
 }
 
-console.log('\nattacks       miss    twitches/s   effects left   moved after');
+console.log('\nattacks       miss    twitches/s   effects left   moved after   got above');
 for (const kind of ['claw', 'bite', 'breath', 'burst']) {
   start();
   run(4, ahead(35, 0, 0));
   run(2, null);
-  if (kind === 'burst') flight.burst(); else flight.attack(kind, ahead(20, 0, 0)(flight.at));
+  const prey = ahead(20, 0, 0)(flight.at);
+  if (kind === 'burst') flight.burst(); else flight.attack(kind, prey);
   const r = run(8, null), end = flight.at.pos.clone();
   run(4, null);
   const left = effectsLeft(), moved = end.distanceTo(flight.at.pos), melee = kind === 'claw' || kind === 'bite';
   console.log(kind.padEnd(14) + (melee ? (r.miss?.toFixed(2) ?? 'never') + check(kind, 'miss', r.miss?.toFixed(2), r.miss !== null && r.miss < LIMITS.miss) : '-').padEnd(8) +
     (r.twitch.toFixed(1) + check(kind, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch)).padEnd(13) +
-    (left + check(kind, 'effects left showing', left, !left)).toString().padEnd(15) + moved.toFixed(1));
+    (left + check(kind, 'effects left showing', left, !left)).toString().padEnd(15) + moved.toFixed(1).padEnd(14) +
+    (melee ? (r.peak - prey.y).toFixed(1) + check(kind, 'height above the target', (r.peak - prey.y).toFixed(1), r.peak - prey.y >= LIMITS.above) : '-'));
 }
 
 console.log(problems.length ? `\nFAIL\n  ${problems.join('\n  ')}` : '\nOK');

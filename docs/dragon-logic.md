@@ -29,9 +29,10 @@ Discussed, and how it is done:
 - The head holds its own heading in the world, moving slowly and leading a turn; the neck takes up the body's swing.
 - The torso curves towards the turn, chest before waist, and each wingbeat runs from chest to tail.
 - Heavy: slower into and out of a turn and a bank.
-- Claude's reservations (owner invited them, has not yet judged): the torso should only move from a cause (wingbeat,
-  turn, strike), or it turns into wobble, which is the drunk look again; and a target above cannot be looked down on by
-  bowing the head, so there the disdain has to come from a raised chin, or from getting above it first.
+- Fluid needs a cause (agreed): the torso moves only from a wingbeat, a turn or a strike. Anything added on top turns
+  into wobble, which is the drunk look again.
+- Attacking, it gets above its target first (decided during the flight demo, confirmed 29 Dec 2026). That is also the
+  answer when the target is above: climb, then look down on it.
 
 ## What the owner asked for
 Said while the flight demo was being made (copied back by the owner, 29 Dec 2026). Only what the sections below do not
@@ -113,7 +114,9 @@ Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fi
 | Recovery | 0.8 s | 0.75 s | 0.65 s |
 | Aimed by | shoulder and elbow | neck | head |
 
-- It comes in from above where it can, and faces the prey without turning if the prey is ahead.
+- It comes in from above, and faces the prey without turning if the prey is ahead. Claw and bite climb `RISE` above
+  the place they strike from and then drop on it (gravity is the visible cause); it gives up climbing after 4 s. The
+  breath is fired from well above.
 - The elbow is a one-way hinge, so the arm bends like an animal's front leg.
 - **Hit or miss:** claw and bite must get within 1.6 units of the orb's centre.
   - Hit: short freeze, rebound, recoil, view jolt, burst.

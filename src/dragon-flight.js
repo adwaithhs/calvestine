@@ -177,11 +177,13 @@ function attack(kind,at=target){
   const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),at:at.clone().setY(Math.max(at.y,LOW-4))};
   if(atk){queued=want;return}
   const head=flat(want.at.x-P.x,want.at.z-P.z)>2?Math.atan2(want.at.x-P.x,want.at.z-P.z):course;
-  atk={kind:want.kind,prey:want.at,head,stage:'approach',t:0,off:{along:{claw:4.5,bite:6,breath:11}[want.kind],up:{claw:0,bite:1.5,breath:-6}[want.kind]},hit:false,weight:0,arm:'_R',min:99};
+  atk={kind:want.kind,prey:want.at,head,stage:'approach',t:0,off:{along:{claw:4.5,bite:6,breath:11}[want.kind],up:{claw:0,bite:1.5,breath:-6}[want.kind]},hit:false,weight:0,arm:'_R',min:99,rise:want.kind==='breath'?0:RISE,up:0};
   prey.position.copy(atk.prey);prey.visible=true;prey.scale.setScalar(1);sfx.growl()}
 // where the body has to be for the claw, jaws or breath to reach the prey
-const station=out=>out.set(atk.prey.x-Math.sin(atk.head)*atk.off.along,atk.prey.y-atk.off.up,atk.prey.z-Math.cos(atk.head)*atk.off.along);
+const station=out=>out.set(atk.prey.x-Math.sin(atk.head)*atk.off.along,atk.prey.y-atk.off.up+atk.rise,atk.prey.z-Math.cos(atk.head)*atk.off.along);
 let WIND,STRIKE,HOLD,BACK;
+// claw and bite first get this far above where they will strike from, then drop on the target
+const RISE=9;
 const TOUCH=1.6;   // the orb's radius plus the reach of a talon or tooth around the point being aimed
 const TIMING={claw:[.66,.23,.18,.8],bite:[.72,.19,.18,.75],breath:[.8,.2,1,.65]};
 function tip_of(a,out){ // the point that has to touch: between the talons, or between the front teeth
@@ -191,6 +193,10 @@ function attackClock(dt){
   if(atk.stage==='approach'){
     const e=tip_of(atk,new THREE.Vector3()).sub(P);       // where the claw or jaws are relative to the body now
     if(atk.kind!=='breath'){atk.off.along+=(clamp(flat(e.x,e.z),3,8)-atk.off.along)*ease(3,dt);atk.off.up+=(clamp(e.y,-2,4)-(atk.kind==='bite'?2.8:1.2)-atk.off.up)*ease(3,dt);}
+    if(atk.rise){                                         // up first; once there, or if it cannot get there, come down
+      atk.up+=dt;
+      if(P.y>station(new THREE.Vector3()).y-2.5||atk.up>4){atk.rise=0;atk.t=0;think=0}
+      return}
     const d=station(new THREE.Vector3()).distanceTo(P);
     if(!man&&!tip&&atk.t>.25&&(d<4.5&&V.length()<14||atk.t>3.2)&&(Math.abs(wrap(atk.head-yaw))<50*r||atk.t>5)){atk.stage='strike';atk.t=0;atk.arm=Math.sin(yaw)>0?'_R':'_L';if(atk.kind==='breath')sfx.inhale();if(atk.kind==='claw')setSwipe=true}
   }else if(atk.t>WIND+STRIKE+HOLD+BACK){
