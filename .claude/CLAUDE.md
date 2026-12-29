@@ -8,6 +8,7 @@
 - Use packages where they help; do not reinvent, and do not add one for a few lines of code.
 - Edit `src/`, then `npm run build`. `dist/` is committed. Pushing `main` publishes to GitHub Pages.
 - The owner may push changes too: pull before editing.
-- Show visual changes to the owner in chat (screenshots or video) before pushing them.
+- The owner has given standing permission to push without asking first (old code is in the history). Still say what changed, and show visual changes in chat.
+- `npm run check` measures the wraith's shape (stretch, creases, going into blocks) in every still pose. Run it after changing the body or cloak.
 - Work modularly: anything that belongs to one character is built and shown on its view page (`src/view/`), not through the game. The game imports the same module.
 - The front page only links to pages; it loads no scene.

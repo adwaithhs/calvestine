@@ -2,7 +2,11 @@
 import * as THREE from 'three';
 
 const glowing = (color, opacity = 1) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false});
-const shard = new THREE.TetrahedronGeometry(1).scale(.35, .35, 1.6);      // long, points along z
+const Z = new THREE.Vector3(0, 0, 1);
+const stick = new THREE.BoxGeometry(1, 1, 1);                             // one straight piece of a bolt, along z
+const BOLTS = 9, KINKS = 4;
+// a fixed jumble of numbers in -1..1, so that a bolt's shape depends only on how far the charge has got
+const jumble = n => ((Math.sin(n * 127.1) * 43758.5453) % 1);
 
 // body: the node the dragon model hangs from. head: its head bone. Both must be in their rest pose.
 export function createWarnings(body, head) {
@@ -11,7 +15,7 @@ export function createWarnings(body, head) {
   const skull = new THREE.Box3().setFromObject(head, true).applyMatrix4(toBody);
   const size = skull.getSize(new THREE.Vector3()), reach = size.z;
 
-  // ---- fire breath: embers spiral into the mouth and pack into a growing core
+  // ---- lightning breath: bolts jump into the mouth from all round and feed a growing, crackling core
   const breath = new THREE.Group();
   // The mouth is between the two tips of the snout, wherever the pose has put them.
   const jaw = head.getObjectByName('jaw');
@@ -30,10 +34,12 @@ export function createWarnings(body, head) {
   const facing = body.getWorldQuaternion(new THREE.Quaternion()).premultiply(head.getWorldQuaternion(new THREE.Quaternion()).invert());
   breath.quaternion.copy(facing);                       // the group's z axis points out of the mouth
   ahead.set(0, 0, 1).applyQuaternion(facing);
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), glowing(0xffe08a));
-  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), glowing(0xff4a10, .55));
-  const embers = Array.from({length: 14}, () => new THREE.Mesh(shard, glowing(0xff7a20)));
-  breath.add(core, shell, ...embers);
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), glowing(0xdff6ff));
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), glowing(0x3f6bff, .55));
+  // not additive: against a pale sky an added glow washes out
+  const bright = new THREE.MeshBasicMaterial({color: 0xeafcff}), deep = new THREE.MeshBasicMaterial({color: 0x3d7bff});
+  const bolts = Array.from({length: BOLTS}, (_, i) => Array.from({length: KINKS}, () => new THREE.Mesh(stick, i % 3 ? bright : deep)));
+  breath.add(core, shell, ...bolts.flat());
 
   // ---- charged burst: a faceted shell assembles around the dragon, then bursts outward and throws off whoever is on it
   const all = new THREE.Box3();
@@ -71,12 +77,23 @@ export function createWarnings(body, head) {
       mouth.copy(lower).applyMatrix4(jaw.matrix).add(upper).multiplyScalar(.5);
       breath.position.copy(mouth).addScaledVector(ahead, r * .9);     // grows forward, out of the jaws
       core.rotation.set(t * 9, t * 13, 0); shell.rotation.set(-t * 7, -t * 5, t * 6);
-      embers.forEach((e, i) => {
-        const p = (t * (2 + 3 * t) + i * .618) % 1, angle = i * 2.4 + p * 3;       // 0 far out, 1 swallowed
-        out.set(Math.cos(angle), Math.sin(angle), .9 * Math.sin(i * 5)).normalize();
-        e.position.copy(out).multiplyScalar(r + reach * 2.4 * (1 - p));
-        e.lookAt(e.getWorldPosition(out).multiplyScalar(2).sub(breath.getWorldPosition(new THREE.Vector3()))); // long axis toward the mouth
-        e.scale.setScalar(reach * .22 * Math.sin(p * Math.PI));
+      const flash = Math.floor(t * 36);                       // the bolts jump to new paths many times a charge
+      bolts.forEach((pieces, i) => {
+        const seed = i * 17 + flash * 31;
+        const from = new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3) * .6 + .2).normalize()
+          .multiplyScalar(r + reach * (.7 + 1.1 * t));
+        const on = jumble(seed + 4) < -.6 + 1.6 * t;           // more of them alive as the charge grows
+        let last = from;
+        pieces.forEach((piece, k) => {
+          const next = from.clone().multiplyScalar(1 - (k + 1) / KINKS);
+          if (k < KINKS - 1) next.add(out.set(jumble(seed + k * 5 + 5), jumble(seed + k * 5 + 6), jumble(seed + k * 5 + 7)).multiplyScalar(reach * .35));
+          const along = next.clone().sub(last), length = along.length(), thick = reach * .045 * (1 - k / (KINKS + 1)) * (i % 3 ? 1 : 1.6);
+          piece.visible = on;
+          piece.position.copy(last).addScaledVector(along, .5);
+          piece.quaternion.setFromUnitVectors(Z, along.normalize());
+          piece.scale.set(thick, thick, length);
+          last = next;
+        });
       });
     } else {
       const release = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
