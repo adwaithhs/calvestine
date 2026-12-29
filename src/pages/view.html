@@ -9,7 +9,7 @@
 html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;background:var(--black);font-size:13px}
 canvas{display:block;touch-action:none}
 header{position:fixed;left:0;right:0;top:0;padding:10px 14px;display:flex;align-items:center;gap:14px}
-header a{color:var(--bright)} header b{font:700 20px var(--serif);line-height:1}
+header a{color:var(--bright)} header .version{margin-left:auto;font-size:11px;color:var(--muted)} header b{font:700 20px var(--serif);line-height:1}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--veil);border-top:2px solid var(--red-mid);max-height:55vh;overflow-y:auto}
 #bar.closed{background:none;border:0} #bar.closed div,#bar div[hidden]{display:none} #hide{margin:2px 0}
 #bar div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -28,7 +28,8 @@ button{padding:4px 12px;min-height:36px}
 </style>
 </head>
 <body>
-<header class="titlebar"><a href="index.html">%icon:arrow_back% Menu</a><b>%TITLE%</b></header>
+<header class="titlebar"><a href="index.html">%icon:arrow_back% Menu</a><b>%TITLE%</b><span class="version"><span id="ver">%VERSION%</span> <a id="update" hidden>New version: tap to update</a></span></header>
+%UPDATE%
 <div id="bar"></div>
 <script type="module">/*CODE*/</script>
 </body>

@@ -114,9 +114,11 @@ Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fi
 | Recovery | 0.8 s | 0.75 s | 0.65 s |
 | Aimed by | shoulder and elbow | neck | head |
 
-- It comes in from above, and faces the prey without turning if the prey is ahead. Claw and bite climb `RISE` above
-  the place they strike from and then drop on it (gravity is the visible cause); it gives up climbing after 4 s. The
-  breath is fired from well above.
+- It faces the prey without turning if the prey is ahead. The breath is fired from well above.
+- **Claw and bite** first perch up and back (`PERCH`), then come down that slant onto the target, winding up on the way,
+  and let themselves drop. The target stays in front and below, never under the chest, and they never back off for a
+  run at it (owner, 29 Dec 2026: going straight over it and lowering was counter-intuitive).
+- **One deliberate beat** for the blow: the wings are raised by the shorter way, not flapped round.
 - The elbow is a one-way hinge, so the arm bends like an animal's front leg.
 - **Hit or miss:** claw and bite must get within 1.6 units of the orb's centre.
   - Hit: short freeze, rebound, recoil, view jolt, burst.
@@ -136,7 +138,8 @@ like an egg).
 - Side-to-side swing is kept small, as for an animal with eyes on the sides of its head.
 
 ## Body, limbs and tail
-- The tail counters pitch, wingbeat and turns. The movement starts at the hips and travels to the tip.
+- The tail counters pitch, wingbeat and turns. The movement starts at the hips and travels to the tip. Its far half
+  trails more and bends more, so that it is not stiff (owner, 29 Dec 2026).
 - The chest and waist flex slightly with the neck, tail and wingbeat.
 - Forelegs paddle slowly, like swimming. Fingers stay still except when braking or clawing.
 - A hand that drifts into the view ahead of the eyes is lowered.

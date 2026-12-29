@@ -42,3 +42,7 @@ Build anything that belongs to one character (effects, animation) in its own mod
 ## Third-party
 
 Three.js 0.160.0, MIT licence (see `docs/licenses/three.txt`).
+
+## Seeing a new build
+Each page is one self-contained file. GitHub Pages lets a browser reuse its copy for up to ten minutes; pages show
+"New version: tap to update" when the server has a newer one.

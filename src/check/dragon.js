@@ -14,6 +14,8 @@ const LIMITS = {
   twitch: 2,          // times a second a wing joint jumps one way and straight back
   miss: 1.6,          // claw and jaws: how near the target they must come
   above: 4,           // claw and bite: how far above the target it gets before coming down on it
+  steep: 55,          // claw and bite: degrees it may have to look down (more, and the target is under its chest)
+  back: 1,            // claw and bite: how far it may back away while attacking
   head: .85,          // steering left and right in turn: how much the head turns, against the body (it should be steadier)
 };
 let seed = 1;
@@ -45,10 +47,11 @@ function push(dt) {
   return up;
 }
 
+let watched = null, yaw0 = 0;          // the target of the attack being measured, and the way it faced at the start
 // Runs for some seconds, keeping the target where `aim` says, and measures.
 function run(seconds, aim) {
   const tip = bone('wingtip_L'), was = joints.map(j => j.quaternion.clone()), turned = joints.map(() => V3());
-  let prev = null, down = 0, along = 0, lift = 0, twitch = 0, miss = null, peak = -Infinity;
+  let prev = null, down = 0, along = 0, lift = 0, twitch = 0, miss = null, peak = -Infinity, steep = 0, back = 0, last = null;
   faces.forEach(f => f.was = null);
   const dt = 1 / 60;
   for (let i = 0; i < seconds * 60; i++) {
@@ -58,6 +61,12 @@ function run(seconds, aim) {
     scene.updateMatrixWorld(true);
     if (flight.miss !== null) miss = flight.miss;
     peak = Math.max(peak, flight.at.pos.y);
+    if (watched && miss === null) {                                      // on the way to a claw or bite
+      const at = flight.at.pos, ahead = (watched.x - at.x) * Math.sin(yaw0) + (watched.z - at.z) * Math.cos(yaw0);
+      if (ahead < 14) steep = Math.max(steep, Math.atan2(at.y - watched.y, Math.max(ahead, .01)) * 180 / Math.PI);
+      if (last) back += Math.max(0, (last.x - at.x) * Math.sin(yaw0) + (last.z - at.z) * Math.cos(yaw0));
+      last = at.clone();
+    }
     const w = tip.localToWorld(V3()).sub(flight.at.pos), yaw = flight.info.yaw;
     if (prev) {
       const d = w.clone().sub(prev);
@@ -73,7 +82,7 @@ function run(seconds, aim) {
       was[n].copy(j.quaternion);
     });
   }
-  return {down: down / (down + along), lift: lift / (seconds * 60), twitch: twitch / seconds, miss, peak};
+  return {down: down / (down + along), lift: lift / (seconds * 60), twitch: twitch / seconds, miss, peak, steep, back};
 }
 
 function effectsLeft() {
@@ -137,20 +146,24 @@ for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], 
     check('zigzag', 'head turning against body', ratio.toFixed(2), ratio <= LIMITS.head));
 }
 
-console.log('\nattacks       miss    twitches/s   effects left   moved after   got above');
+console.log('\nattacks       miss    twitches/s   effects left   moved after   got above   steepest look   backed');
 for (const kind of ['claw', 'bite', 'breath', 'burst']) {
   start();
   run(4, ahead(35, 0, 0));
   run(2, null);
   const prey = ahead(20, 0, 0)(flight.at);
   if (kind === 'burst') flight.burst(); else flight.attack(kind, prey);
+  if (kind === 'claw' || kind === 'bite') { watched = prey; yaw0 = Math.atan2(prey.x - flight.at.pos.x, prey.z - flight.at.pos.z); }
   const r = run(8, null), end = flight.at.pos.clone();
+  watched = null;
   run(4, null);
   const left = effectsLeft(), moved = end.distanceTo(flight.at.pos), melee = kind === 'claw' || kind === 'bite';
   console.log(kind.padEnd(14) + (melee ? (r.miss?.toFixed(2) ?? 'never') + check(kind, 'miss', r.miss?.toFixed(2), r.miss !== null && r.miss < LIMITS.miss) : '-').padEnd(8) +
     (r.twitch.toFixed(1) + check(kind, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch)).padEnd(13) +
     (left + check(kind, 'effects left showing', left, !left)).toString().padEnd(15) + moved.toFixed(1).padEnd(14) +
-    (melee ? (r.peak - prey.y).toFixed(1) + check(kind, 'height above the target', (r.peak - prey.y).toFixed(1), r.peak - prey.y >= LIMITS.above) : '-'));
+    (melee ? (r.peak - prey.y).toFixed(1) + check(kind, 'height above the target', (r.peak - prey.y).toFixed(1), r.peak - prey.y >= LIMITS.above) : '-').padEnd(12) +
+    (melee ? (r.steep.toFixed(0) + check(kind, 'degrees looking down', r.steep.toFixed(0), r.steep <= LIMITS.steep)).padEnd(16) +
+      r.back.toFixed(1) + check(kind, 'backed away', r.back.toFixed(1), r.back <= LIMITS.back) : ''));
 }
 
 console.log(problems.length ? `\nFAIL\n  ${problems.join('\n  ')}` : '\nOK');
