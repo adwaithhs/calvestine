@@ -16,7 +16,7 @@
 The dragon has only been tried in open sky. The controller is a test tool for its logic; the final game will probably
 not have a playable dragon.
 
-- [ ] Controller UI for the dragon
+- [ ] Controller UI for the dragon (first version in: pilot.html; owner to try)
 - [ ] Have it move through a place like the game scene
 - [ ] Walking all over the moving dragon, tested on its own course like this one
 
