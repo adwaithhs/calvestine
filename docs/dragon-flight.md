@@ -32,7 +32,7 @@ The demo flies side-on in one upright plane. The module flies any way round, ove
 | Lightning breath (was fire) | 3 | same, `breathe` |
 | Charged burst (not in the demo) | 4 | `warnings`, `dragon.warn` and `dragon.overlay` in `src/dragon.js` |
 | Click or tap attacks with one of the three at random | click | `attack` |
-| Look at the viewer, snort | left alone | `idleClock`, `idlePose`, `snortNod` |
+| Snort (left alone); look at a point (`lookAt`, unused so far) | left alone | `idleClock`, `idlePose`, `snortNod` |
 
 ## Telling it what to do (the pilot page)
 

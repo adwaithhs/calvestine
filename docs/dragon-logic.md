@@ -74,6 +74,8 @@ The owner can run long simulations on their own machine if one is ever needed.
 ## Flight
 - **Lift** follows the wing's downward stroke. Over one beat at normal effort it carries the weight.
 - **Effort** sets how hard and how fast it flaps. Low effort means gliding.
+- **Stroke plane:** stays near level when the body tips up in a climb or a hover, because a wing only lifts by pushing
+  air down (owner, 29 Dec 2026). `STROKE` in `src/dragon-flight.js`.
 - **Planner:** every 0.2 s it tries speeds 6, 9, 12 and 17, with and without a dive, 3.2 s ahead. It picks the cheapest, weighted **80% least effort, 20% fastest arrival**, with small penalties for switching plans.
 - **Dive:** starts with a wing stroke that throws the body over, then the wings tuck.
 - **Climb:** if the target is steeply above, it first aims up to 7 units behind itself, then sweeps up and forward.
@@ -88,7 +90,7 @@ The owner can run long simulations on their own machine if one is ever needed.
 - **Turning momentum:** it keeps its turning direction only while turning, or within 0.35 s after. Otherwise it takes the shortest way round, which for a reversal is through the side facing the viewer.
 
 ## Attacks
-Click for a random one, or press `1`, `2`, `3`.
+Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fight took it.
 
 | | Claw | Bite | Breath |
 |---|---|---|---|
@@ -119,7 +121,8 @@ Click for a random one, or press `1`, `2`, `3`.
 - **Wing clearance:** the wings are treated as thicker than they are. A wing that comes too close to the body is eased towards a safe pose.
 
 ## Idle
-After 4 s without pointer movement, while hovering, it sometimes turns its neck to look at the viewer with its chin up, or snorts a puff of smoke. The body does not turn.
+After 4 s without pointer movement, while hovering, it sometimes snorts a puff of smoke. It no longer looks at the
+viewer (owner, 29 Dec 2026); the neck turn is kept as `lookAt(point)` for later use.
 
 ## Sound
 All sounds are generated in code and start after the first click or key press. `M` mutes.

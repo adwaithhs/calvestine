@@ -7,8 +7,8 @@ import {createBolt, BOLT} from './bolt.js';
 
 const SC=2.2;                                   // the game's model is this many times the demo's size
 
-// dragon: from createDragon. scene, cam: what it is seen in and by.
-export function createDragonFlight({dragon, scene, cam}){
+// dragon: from createDragon. scene: what it is seen in.
+export function createDragonFlight({dragon, scene}){
 // ---- the model: the demo's frame is put round the game's one, so that positions come out in demo units
 const root=new THREE.Group();root.scale.setScalar(1/SC);scene.add(root);root.add(dragon.group);
 dragon.group.updateMatrixWorld(true);
@@ -194,7 +194,8 @@ function attackClock(dt){
     const d=station(new THREE.Vector3()).distanceTo(P);
     if(!man&&!tip&&atk.t>.25&&(d<4.5&&V.length()<14||atk.t>3.2)&&(Math.abs(wrap(atk.head-yaw))<50*r||atk.t>5)){atk.stage='strike';atk.t=0;atk.arm=Math.sin(yaw)>0?'_R':'_L';if(atk.kind==='breath')sfx.inhale();if(atk.kind==='claw')setSwipe=true}
   }else if(atk.t>WIND+STRIKE+HOLD+BACK){
-    atk=null;prey.visible=false;target.copy(mouse);
+    atk=null;prey.visible=false;
+    target.copy(P).addScaledVector(V,.4);mouse.copy(target);       // it stays where the fight took it
     if(queued){const q=queued;queued=null;attack(q.kind,q.at)}
   }
 }
@@ -280,7 +281,7 @@ const stream=[0,1,2].map(i=>{const b=createBolt(i?yellow:white);b.mesh.visible=f
 const STREAM={...BOLT,kinks:10,zigzag:.8,thickness:.02,forks:4};
 let flicker=0,burstAt=null,posed=false;
 function breathe(dt){
-  const firing=atk&&atk.kind==='breath'&&atk.stage==='strike',u=firing?atk.t:0;
+  const firing=!!atk&&atk.kind==='breath'&&atk.stage==='strike',u=firing?atk.t:0;
   const pouring=firing&&u>=WIND&&u<=WIND+STRIKE+HOLD;
   for(const b of stream)b.mesh.visible=pouring;
   if(!pouring)return;
@@ -316,25 +317,26 @@ function rebound(){
   bones.chest.rotation.x-=4*b*r;for(let i=1;i<5;i++)bones['tail'+i].rotation.x-=3*b*r;
 }
 
-// ---------- left alone, it looks at you now and then, or snorts
-let lastMove=0,idle=null,idleWait=3,glance=0;
+// ---------- left alone, it snorts now and then. It can also be told to look at a point (lookAt).
+let lastMove=0,idle=null,idleWait=3,glance=0,watched=false;
+const watch=new THREE.Vector3();
 function idleClock(dt){
   const calm=!atk&&!man&&!tip&&(idle&&idle.asked||auto&&moved&&T-lastMove>4&&V.length()<5);
   if(!calm){idle=null;idleWait=Math.max(idleWait,2)}
   else if(idle){idle.t+=dt;
-    if(idle.kind==='snort'&&!idle.puffed&&idle.t>.35){idle.puffed=true;sfx.snort();root.updateMatrixWorld(true);
+    if(!idle.puffed&&idle.t>.35){idle.puffed=true;sfx.snort();root.updateMatrixWorld(true);
       const nose_=bones.head.localToWorld(new THREE.Vector3(0,-.55,1.35).multiplyScalar(SC)),fw=new THREE.Vector3(0,-.47,.88).applyQuaternion(bones.head.getWorldQuaternion(new THREE.Quaternion()));
       for(let i=0;i<14;i++)emit(nose_,fw.clone().multiplyScalar(4+Math.random()*4).add(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2.5)),.7+Math.random()*.4)}
     if(idle.t>idle.len){idle=null;idleWait=2.5+Math.random()*4}}
-  else if((idleWait-=dt)<0){const k=idle===null&&Math.random()<.65?'look':'snort';idle={kind:k,t:0,len:k==='look'?3+Math.random()*1.5:1.3,puffed:false}}
-  glance+=((idle&&idle.kind==='look'&&idle.t<idle.len-.8?1:0)-glance)*ease(2.6,dt);
+  else if((idleWait-=dt)<0)idle={kind:'snort',t:0,len:1.3,puffed:false};
+  glance+=((watched&&!atk&&!man&&!tip?1:0)-glance)*ease(2.6,dt);
 }
-const toViewer=()=>clamp(wrap(Math.atan2(cam.position.x-P.x,cam.position.z-P.z)-yaw),-1.35,1.35);
+// how far round the neck has to turn to face the watched point
+const toWatch=()=>clamp(wrap(Math.atan2(watch.x-P.x,watch.z-P.z)-yaw),-1.35,1.35);
 function idlePose(){
-  // a slow turn of the neck towards the viewer, chin up, looking along its nose
-  if(glance>.001){const d=toViewer()*glance;
-    for(const [n,k] of [['neck1',.2],['neck2',.3],['neck3',.25],['head',.25]])bones[n].rotation.y+=d*k;
-    bones.neck1.rotation.x-=7*glance*r;bones.head.rotation.z+=5*glance*r}
+  // a slow turn of the neck towards the watched point
+  if(glance>.001){const d=toWatch()*glance;
+    for(const [n,k] of [['neck1',.2],['neck2',.3],['neck3',.25],['head',.25]])bones[n].rotation.y+=d*k}
   if(idle&&idle.kind==='snort'){const u=idle.t;bones.chest.rotation.x+=(-4*sm(0,.3,u)*(1-sm(.3,.45,u))+2*sm(.3,.45,u)*(1-sm(.6,1.2,u)))*r}
 }
 
@@ -344,7 +346,7 @@ function carriage(){
   if(w<.001)return;root.rotation.set(pitch,yaw,-bank,'YXZ');root.updateMatrixWorld(true);
   // the whole neck dips a little when the body noses down, and lifts a little when the body stands on its tail
   const deg=pitch/r,offset=-clamp(deg,0,40)*.6+clamp(-deg-40,0,40)*.3,a=new THREE.Vector3(),b=new THREE.Vector3();
-  const heading=yaw+(glance>.001?toViewer()*glance:0),hx=Math.sin(heading),hz=Math.cos(heading);
+  const heading=yaw+(glance>.001?toWatch()*glance:0),hx=Math.sin(heading),hz=Math.cos(heading);
   ['neck1','neck2','neck3'].forEach((n,i)=>{const bone=bones[n],next=bones[['neck2','neck3','head'][i]];
     for(let k=0;k<2;k++){bone.getWorldPosition(a);next.getWorldPosition(b).sub(a);
       const flat=Math.hypot(b.x,b.z),ang=Math.atan2(b.y,b.x*hx+b.z*hz<-.25*flat?-flat:flat);
@@ -495,6 +497,7 @@ function step(dt){
   pose(dt,cruise,lead,fwd);
 }
 
+const STROKE={share:.85,most:55},X_=new THREE.Vector3(1,0,0),stroke_=new THREE.Quaternion();
 function pose(dt,cruise,lead,fwd){
   const p=phase,wing=(n,s,x,y,z)=>bones[n+(s>0?'_L':'_R')].rotation.set(x*r,s*y*r,s*z*r,'YZX');
   const amp=clamp(.7+.3*effort,.65,1.12);
@@ -510,6 +513,10 @@ function pose(dt,cruise,lead,fwd){
     for(const [S,s] of [['_L',1],['_R',-1]]){
       mix(bones['wing'+S],2,s*lerp(60,-62,st));mix(bones['wing'+S],1,s*lerp(8,-20,st));mix(bones['wing'+S],0,lerp(-10,26,st));
       mix(bones['wingfore'+S],1,0);mix(bones['wingfore'+S],2,s*lerp(4,-6,st));mix(bones['wingtip'+S],1,0);mix(bones['wingtip'+S],2,s*lerp(-6,16,st))}}
+  // A wing only lifts by pushing air down, so the stroke stays near level when the body tips up: the shoulders turn
+  // back by most of the body's pitch. Not while braking, when the wings are meant to face forward.
+  const level_=clamp(-pitch*STROKE.share,0,STROKE.most*r)*beat*(1-brake)*(1-fold);
+  if(level_>.001){stroke_.setFromAxisAngle(X_,level_);for(const S of ['_L','_R'])bones['wing'+S].quaternion.premultiply(stroke_)}
   const g=clamp((A.y)/G,-1.2,1.2),f=clamp(A.dot(fwd)/G,-1.2,1.2),hang=1-cruise;
   const turn=soft('turn',yawRate,26,.45,dt),lk=soft('look',clamp(lead,-.55,.55),14,1,dt)/r;
   const set=(n,x,y=0,z=0)=>bones[n].rotation.set(x*r,y*r,z*r);
@@ -564,10 +571,10 @@ function pose(dt,cruise,lead,fwd){
 // carriage of the head: always looking down the nose, at the thing below if there is one. Held steady in the world.
 const nose=new THREE.Vector3(),eyeAt=new THREE.Vector3(),hq=new THREE.Quaternion();
 function gaze(dt){
-  const at=atk?atk.prey:target;bones.head.getWorldPosition(eyeAt);
+  const at=atk?atk.prey:glance>.5?watch:target;bones.head.getWorldPosition(eyeAt);
   const firing=atk&&atk.kind==='breath'&&atk.stage==='strike'&&atk.t>WIND*.8;
   const want_=Math.atan2(at.y-eyeAt.y,Math.max(3,Math.hypot(at.x-eyeAt.x,at.z-eyeAt.z)));
-  const el=lerp(clamp(want_,firing?-65*r:-42*r,firing?15*r:-18*r),-13*r,glance);
+  const el=clamp(want_,firing?-65*r:-42*r,firing?15*r:-18*r);
   gazeEl+=(el-gazeEl)*ease(firing?9:3,dt);
   const w=firing?1:1-strikeShape()[1]*(atk&&atk.kind==='bite'?1:.4);
   for(const [n,share] of firing?[['neck3',.5],['head',1]]:[['head',1]]){
@@ -587,6 +594,8 @@ return {
   // where to fly to. byHand: the player has just moved it, so it is not left alone
   point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
+  // turn the head to a point, or back again with null
+  lookAt(at){watched=!!at;if(at)watch.copy(at)},
   reverse(on){reversing=on},                 // fly backwards towards a target behind, without turning
   pace(v){pace=v},                           // 0 leaves the speed to it
   get mode(){return {auto,...own}},

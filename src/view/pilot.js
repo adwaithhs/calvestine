@@ -37,7 +37,7 @@ const pillars = Array.from({length: 150}, (_, i) => {
 const around = (v, c) => c + THREE.MathUtils.euclideanModulo(v - c + TILE / 2, TILE) - TILE / 2;
 
 const dragon = createDragon(await load(dragonGLB));
-const flight = createDragonFlight({dragon, scene, cam: camera});
+const flight = createDragonFlight({dragon, scene});
 
 // ---- buttons and keys
 const bar = document.getElementById('bar');
