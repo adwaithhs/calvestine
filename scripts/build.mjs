@@ -24,6 +24,7 @@ const pages = {
   'course.html': await page('src/pages/game.html', 'src/course.js'),
   'dragon.html': await view('Dragon', 'src/view/dragon.js'),
   'wraith.html': await view('Wraith', 'src/view/wraith.js'),
+  'bolt.html': await view('Lightning bolt', 'src/view/bolt.js'),
   'dragon-demo.html': read('assets/viewers/dragon.html'),
   'wraith-demo.html': read('assets/viewers/wraith.html'),
 };
