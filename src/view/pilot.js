@@ -47,6 +47,7 @@ const START = {pos: flight.at.pos.clone(), vel: flight.at.vel.clone()};
 function setCourse(on) {
   racing = on;
   course.group.visible = on;
+  flight.solids(on ? course.buildings.map(b => b.box) : []);
   restart();
 }
 function restart() {

@@ -288,17 +288,34 @@ function emit(from,vel,life){const f=puffs[nextPuff++%puffs.length];f.m.position
 // lightning breath: the charge gathers at the mouth while the head is drawn back, then bolts hold on the target
 const yellow=new THREE.MeshBasicMaterial({color:0xffd21f,side:THREE.DoubleSide}),white=new THREE.MeshBasicMaterial({color:0xfffdf0,side:THREE.DoubleSide});
 const stream=[0,1,2].map(i=>{const b=createBolt(i?yellow:white);b.mesh.visible=false;scene.add(b.mesh);return b});
-const STREAM={...BOLT,kinks:10,zigzag:.8,thickness:.02,forks:4};
+const splash=[0,1,2,3,4].map(i=>{const b=createBolt(i%2?white:yellow);b.mesh.visible=false;scene.add(b.mesh);return b});   // where it strikes
+// The breath does not stop at its target: it runs on until the ground or something solid is in the way.
+const FAR=260;
+let walls=[];                                                  // boxes that stop it, besides the ground
+const ray=new THREE.Ray(),end=new THREE.Vector3(),near_=new THREE.Vector3();
+function reaches(from,through){
+  ray.origin.copy(from);ray.direction.subVectors(through,from).normalize();
+  const d=ray.direction;let far=FAR,struck=false;
+  if(d.y<0&&from.y/-d.y<far){far=from.y/-d.y;struck=true}
+  for(const box of walls)if(ray.intersectBox(box,near_)){const l=near_.distanceTo(from);if(l<far){far=l;struck=true}}
+  ray.at(far,end);return{length:far,struck}}
+// a bolt of any length: the same kinks, girth and branches all the way along
+const long=(len,radius,forks)=>({...BOLT,kinks:clamp(Math.round(len/1.6),6,70),zigzag:.8,thickness:radius/len,taper:.3,forks,forkLength:Math.min(.7,9/len),forkAngle:35,seek:6});
 let flicker=0,burstAt=null,posed=false;
 function breathe(dt){
   const firing=!!atk&&atk.kind==='breath'&&atk.stage==='strike',u=firing?atk.t:0;
   const pouring=firing&&u>=WIND&&u<=WIND+STRIKE+HOLD;
   for(const b of stream)b.mesh.visible=pouring;
+  for(const b of splash)b.mesh.visible=false;
   if(!pouring)return;
   if(!atk.roared){atk.roared=true;sfx.zap(STRIKE+HOLD+.25)}
   root.updateMatrixWorld(true);bones.head.localToWorld(muzzle.set(0,-.62,1.35).multiplyScalar(SC));
   flicker+=dt;const step_=Math.floor(flicker*24);
-  stream.forEach((b,i)=>b.shape(atk.prey,muzzle,step_*7+i*101,i?{...STREAM,thickness:.014}:STREAM));
+  const {length,struck}=reaches(muzzle,atk.prey),len=Math.max(length,1);
+  stream.forEach((b,i)=>b.shape(end,muzzle,step_*7+i*101,long(len,i?.17:.26,clamp(Math.round(len/(i?12:7)),3,16))));
+  if(struck)splash.forEach((b,i)=>{const a=i*1.26+step_*2.4;                     // it breaks up on what it hits
+    near_.set(Math.cos(a),.25+.5*Math.abs(Math.sin(a*3.1)),Math.sin(a)).addScaledVector(ray.direction,-.6).normalize().multiplyScalar(4+3*Math.abs(Math.sin(a*1.7))).add(end);
+    b.shape(near_,end,step_*13+i*31,long(end.distanceTo(near_),.16,2));b.mesh.visible=true});
   // the target takes a moment of it, then bursts
   if(u>WIND+.3&&!atk.hit){prey.scale.setScalar(1+.5*sm(WIND+.3,WIND+.75,u)*(1+.3*Math.sin(u*60)));
     if(u>WIND+.75){atk.hit=true;atk.miss=0;burst(atk.prey);prey.visible=false;impact(.6)}}
@@ -633,6 +650,8 @@ return {
   // where to fly to. byHand: the player has just moved it, so it is not left alone
   point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
+  // what stops the breath, besides the ground: a list of Box3
+  solids(boxes){walls=boxes},
   // put it somewhere afresh: at pos, moving at vel and facing that way
   place(pos,vel){P.copy(pos);V.copy(vel);A.set(0,0,0);yaw=course=headYaw=Math.atan2(vel.x,vel.z);yawRate=pitch=bank=0;spin=0;
     atk=queued=man=tip=null;burstAt=null;prey.visible=false;target.copy(pos).addScaledVector(vel,2);mouse.copy(target)},

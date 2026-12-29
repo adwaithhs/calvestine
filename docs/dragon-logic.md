@@ -123,7 +123,8 @@ Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fi
 - **Hit or miss:** claw and bite must get within 1.6 units of the orb's centre.
   - Hit: short freeze, rebound, recoil, view jolt, burst.
   - Miss: the body carries on through and there is no rebound.
-- The breath always connects.
+- The breath always connects, and does not stop there: it runs on through the target until the ground or a building,
+  where it breaks up. It should feel unrestrained (owner, 29 Dec 2026).
 
 **Charged burst** (warns whoever is riding it): arcs crawl over the whole hide from the head outwards, thicker and
 faster, then bolts go out every way with a jagged flat ring (owner picked this, 29 Dec 2026; a shell around it looked

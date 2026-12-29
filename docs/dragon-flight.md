@@ -29,7 +29,7 @@ The demo flies side-on in one upright plane. The module flies any way round, ove
 | Hover | on arrival | `step` |
 | Claw strike | 1 | `attack`, `attackClock`, `attackPose`, `reachArm` (leg IK) |
 | Bite | 2 | same, `aimNeck` (neck IK) |
-| Lightning breath (was fire) | 3 | same, `breathe` |
+| Lightning breath (was fire) | 3 | same, `breathe`, `reaches` (where it stops; `solids` gives it the walls) |
 | Charged burst (not in the demo): arcs crawl over the hide, then bolts and a ring go out | 4 | `createBurst` in `src/warnings.js`; `warnings`, `dragon.warn` and `dragon.overlay` |
 | Click or tap attacks with one of the three at random | click | `attack` |
 | Snort (left alone); look at a point (`lookAt`, unused so far) | left alone | `idleClock`, `idlePose`, `snortNod` |
