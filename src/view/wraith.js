@@ -4,7 +4,7 @@ import wraithGLB from '../../assets/models/wraith.glb';
 import {createWraith} from '../hero.js';
 import {createShards} from '../motion.js';
 import {createMovement} from '../movement.js';
-import {createBody} from '../body.js';
+import {createBody, airLean} from '../body.js';
 import {climbs} from './climbs.js';
 import {createStills} from './stills.js';
 import {load} from '../load.js';
@@ -17,11 +17,11 @@ stage.scene.add(hero); hero.add(lean); lean.add(wraith.group);
 const animate = createBody(hero, lean, wraith);
 const shards = createShards(stage.scene), velocity = new THREE.Vector3(), home = new THREE.Vector3(0, .3, 0), at = new THREE.Vector3();
 
-let want = [0, 0, 0], attack = 0, away = 0, climb = null;
+let want = [0, 0, 0], attack = 0, away = 0, climb = null, gliding = false;
 // standing still in the middle, being told how fast it is going
-function stand(v) {
+function stand(v, glide = false) {
   return () => {
-    want = v;
+    want = v; gliding = glide;
     if (!climb) return;
     stage.scene.remove(climb.scenery); climb = null; animate.reset();
     hero.position.set(0, 0, 0); hero.quaternion.identity(); lean.rotation.set(0, 0, 0); lean.position.set(0, 0, 0);
@@ -53,7 +53,7 @@ function mode(toStill) {
 }
 stage.row('Mode', [['motion', () => mode(false)], ['still', () => mode(true)]]);
 
-motionRows.push(stage.row('Move', [['stand', stand([0, 0, 0])], ['run', stand([0, 0, 11])], ['rise', stand([0, 9, 0])], ['fall', stand([0, -14, 0])]]),
+motionRows.push(stage.row('Move', [['stand', stand([0, 0, 0])], ['run', stand([0, 0, 11])], ['rise', stand([0, 9, 0])], ['fall', stand([0, -14, 0])], ['glide', stand([0, -4, 14], true)]]),
   stage.row('Climb', climbs.map(([name, make]) => [name, begin(make)])),
   stage.row('Act', [['strike', () => attack = .3], ['blink', () => { shards.burst(hero.position, false); away = .35; }]]));
 
@@ -94,7 +94,10 @@ stage.start(dt => {
   } else {
     // the wraith stays put; only the velocity it feels changes
     velocity.lerp(new THREE.Vector3(...want), 1 - Math.exp(-6 * dt));
-    wraith.update(dt, {velocity, attack, throwing: false});
+    // tip forward as the game would at this speed
+    const tip = gliding ? airLean(14) : want[1] ? airLean(0) : Math.min(velocity.length() * .016, .2);
+    lean.rotation.x += (tip - lean.rotation.x) * (1 - Math.exp(-8 * dt));
+    wraith.update(dt, {velocity, attack, throwing: false, gliding});
   }
   shards.update(dt);
 });

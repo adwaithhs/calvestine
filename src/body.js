@@ -9,6 +9,8 @@ const BACK = 1.8;                       // stay low until the surface this far b
 const SINK = 9, RISE = 5;               // how quickly it gets down, and pushes up again
 const UP = new THREE.Vector3(0, 1, 0);
 
+// how far it tips forward in the air at this speed
+export const airLean = speed => .3 + .7 * THREE.MathUtils.clamp((speed - 2) / 12, 0, 1);
 // how low a surface tipped like this asks you to be: standing on the level, right down on anything steep
 const low = up => THREE.MathUtils.smoothstep(1 - up.y, .02, .3);
 
@@ -54,13 +56,13 @@ export function createBody(hero, lean, wraith) {
     crouch = starting ? want : crouch + (want - crouch) * (1 - Math.exp(-(want > crouch ? SINK : RISE) * dt));
 
     // in the air the lean follows your speed, so that leaping, surging and gliding run into one another
-    const tilt = S.ground ? Math.min(S.vel.length() * .016, .2) * (1 - crouch) : .3 + .7 * THREE.MathUtils.clamp((speed - 2) / 12, 0, 1);
+    const tilt = S.ground ? Math.min(S.vel.length() * .016, .2) * (1 - crouch) : airLean(speed);
     lean.rotation.x += (tilt - lean.rotation.x) * (starting ? 1 : 1 - Math.exp(-8 * dt));
     lean.position.y = S.ground ? (still ? .04 : Math.sin(time * 2.6) * .04 + .04) : 0;
 
     // how the body is moving, measured, so that walls and the dragon's back count too
     moved.copy(S.P).sub(wasAt).divideScalar(Math.max(dt, .001)); wasAt.copy(S.P);
-    wraith.update(dt, {velocity: riding || S.cling ? S.vel : moved, attack, throwing,
+    wraith.update(dt, {velocity: riding || S.cling ? S.vel : moved, attack, throwing, gliding: !on && S.gliding,
       surface: {on, crouch, foot: foot.copy(S.P).addScaledVector(S.up, -R), up: S.up, heading, under: surface, still}});
   }
   function reset() { fresh = true; crouch = 0; wraith.reset(); }

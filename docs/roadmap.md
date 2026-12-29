@@ -26,7 +26,7 @@ Decided: the wraith has no legs to speak of, the cloak is the body. Walking into
 - [x] Slower climbing and corners, calmer camera, no resting on a corner, no cloak folding in turns, every corner on the wraith's page
 - [x] Camera independent of movement: tips with the surface, never turns by itself; no cloak stretch after a blink or a jump in position
 - [x] Owner: tried the controls, and they are fine
-- [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide
+- [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide (first pass in; owner to judge)
 - [ ] Blink and attack animation
 
 ## After that: the dragon's movement

@@ -96,7 +96,7 @@ export function createWraith(gltf) {
   const AXIS = new THREE.Vector3(0, 1, 0), tilt = new THREE.Quaternion(), rest = daggers.map(({d}) => d.quaternion.clone());
 
   // surface: {on, crouch, foot, up, heading, under} from the upper body (body.js)
-  function update(real, {velocity, attack, throwing, surface = {on: 0}}) {
+  function update(real, {velocity, attack, throwing, gliding = false, surface = {on: 0}}) {
     if (surface.still) { sway.reset(); lag.reset(); time = 0; }
     // the upper body first: how high it stands. Then the cloak trail, which only follows it
     inner.position.y = height + HOVER - trail.dip * inner.scale.y * (surface.crouch || 0);
@@ -104,7 +104,7 @@ export function createWraith(gltf) {
     if (trail.amount > .001) trail.place();
     // velocity as the body sees it
     local.copy(velocity).applyQuaternion(group.getWorldQuaternion(turn).invert());
-    sway(local.multiplyScalar(1 - trail.amount * .8), real, trail);
+    sway(local.multiplyScalar(1 - trail.amount * .8), real, trail, gliding);
     const behind = lag(local, real);
     time += real;
     if (throwing) regrow = 0; else regrow = Math.min(1, regrow + real * 4);     // daggers are endless

@@ -95,6 +95,19 @@ for (const name of stills.names) {
   }
 }
 console.log(`${poses} still poses\n`);
+
+// moving in the open: standing, running, gliding, each followed over a few seconds
+const moving = {stand: [[0, 0, 0], 0], run: [[0, 0, 11], .176], glide: [[0, -4, 14], 1]};
+for (const [name, [v, tip]] of Object.entries(moving)) {
+  wraith.reset(); hero.position.set(0, 0, 0); hero.quaternion.identity(); lean.position.set(0, 0, 0); lean.rotation.set(tip, 0, 0);
+  const most = {area: 0, stretch: 0, crease: 0};
+  for (let i = 0; i < 240; i++) {
+    wraith.update(1 / 60, {velocity: new THREE.Vector3(...v), attack: 0, throwing: false, gliding: name === 'glide'});
+    if (i % 4 === 0) { const found = measure([]); for (const key in most) most[key] = Math.max(most[key], found[key]); }
+  }
+  console.log(`${name.padEnd(6)} area ${most.area.toFixed(2)}  edge ${most.stretch.toFixed(2)}  crease ${most.crease.toFixed(0)}`);
+}
+console.log();
 for (const key in LIMITS) {
   const bad = over[key];
   console.log(`${bad ? 'FAIL' : 'ok  '}  ${NAMES[key]}: worst ${worst[key].value.toFixed(2)} (limit ${LIMITS[key]})  at ${worst[key].where}`);
