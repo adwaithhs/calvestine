@@ -84,7 +84,7 @@ export function createWarnings(body, head) {
         const way = new THREE.Vector3(Math.sin(tip) * Math.cos(round), Math.sin(tip) * Math.sin(round), Math.cos(tip))
           .add(new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3)).multiplyScalar(.15)).normalize();
         const from = way.clone().multiplyScalar(r * .8 + length);
-        const forks = i % 2 ? 0 : i % 4 ? Math.min(1, BOLT.forks) : BOLT.forks;      // about half are forked
+        const forks = i % 2 ? 0 : BOLT.forks;                     // every other one is forked
         bolt.shape(from, way.multiplyScalar(r * .8), seed + 5, BOLT, forks);
       });
     } else {

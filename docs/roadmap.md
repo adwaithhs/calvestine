@@ -11,7 +11,16 @@
 - [x] Menu page, and a view page for each character
 - [x] First pass at cloak sway, dagger lag, strike and blink effects
 
-## Next: the wraith's movement and fluid animation
+## Next: a controller for the dragon
+
+The dragon has only been tried in open sky. The controller is a test tool for its logic; the final game will probably
+not have a playable dragon.
+
+- [ ] Controller UI for the dragon
+- [ ] Have it move through a place like the game scene
+- [ ] Walking all over the moving dragon, tested on its own course like this one
+
+## In progress: the wraith's movement and fluid animation
 
 An obstacle course on its own page, using the same movement code as the game. Plain movement first, then polish the animations.
 
@@ -27,16 +36,6 @@ Decided: the wraith has no legs to speak of, the cloak is the body. Walking into
 - [x] Camera independent of movement: tips with the surface, never turns by itself; no cloak stretch after a blink or a jump in position
 - [x] Owner: tried the controls, and they are fine
 - [ ] Cloak animation: flowing lower body on the flat, gradual spread into the glide (first pass in; owner to judge)
-- [ ] Blink and attack animation
-
-## After that: the dragon's movement
-
-The dragon has only been tried in open sky.
-
-- [ ] Have it move through a place like the game scene
-- [ ] Maybe: a controller for the dragon, to understand how it should move
-
-- [ ] Walking all over the moving dragon, tested on its own course like this one
 
 ## Then: the dragon fights back
 
@@ -56,6 +55,7 @@ All of its attacks are themed around lightning.
 
 ## Revisit later
 
+- [ ] Blink and attack animation
 - [ ] Blink effect: chains and blood imploding and exploding
 - [ ] Better warning visuals for the two attacks
 - [ ] More detail on the wraith, so it holds up beside the dragon
