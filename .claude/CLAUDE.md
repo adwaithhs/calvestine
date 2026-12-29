@@ -1,7 +1,7 @@
 # Calvestine: working notes
 
 - Read `docs/code-map.md`, `docs/game-design.md` and `docs/roadmap.md` first, and update them when something is decided or finished or moves.
-- Before building something, find the earlier work in the code map and start from it. Anything about how the dragon moves: `docs/dragon-flight.md`.
+- Before building something, find the earlier work in the code map and start from it. Anything about how the dragon moves: `docs/dragon-logic.md` (decisions) and `docs/dragon-flight.md` (code).
 - The demo's mechanics are placeholders. Do not treat them as design decisions.
 - Character and scene art: simple geometric low-poly shapes. Too much detail looks bad.
 - The wraith's cloak is based on the owner's own Blender mesh. Ask before moving its vertices.

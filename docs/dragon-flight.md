@@ -1,7 +1,7 @@
 # The dragon's flying and attacks
 
 Most of the work on the dragon is in the **flight demo**. Read this before changing how the dragon moves, and before
-building anything that drives it.
+building anything that drives it. What was decided about how it behaves: [dragon-logic.md](dragon-logic.md).
 
 | | File | Role |
 |---|---|---|

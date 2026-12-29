@@ -1,0 +1,81 @@
+# How the dragon decides and moves
+
+Written at the end of the work on the flight demo, and brought into the repository from that work's `LOGIC.md`. The
+numbers still match `assets/viewers/dragon.html` and `src/dragon-flight.js`. Where the code lives:
+[dragon-flight.md](dragon-flight.md).
+
+Changed since: the breath is lightning instead of fire, there is a charged burst (`4`), and the hills are gone.
+
+The goal is a natural, heavy, proud creature. It is not an aerodynamic simulation. Numbers below are the current values.
+
+## The model
+- Disjoint convex solids on a skeleton. The fingers are the non-convex exception.
+- The centre of mass comes from the part volumes, and all forces act on it.
+
+## Each frame
+1. Run the attack clock and the idle clock.
+2. Pick the point to fly to: the pointer, or the attack position.
+3. Decide on heading: keep facing, back up, or turn round.
+4. Ask the planner for a speed, and whether to dive.
+5. Apply lift, thrust, drag and weight to the body.
+6. Pose wings, body, legs and tail, then the attack and idle layers.
+7. Correct the neck, the hands and the wings, then aim the head and limbs.
+
+## Flight
+- **Lift** follows the wing's downward stroke. Over one beat at normal effort it carries the weight.
+- **Effort** sets how hard and how fast it flaps. Low effort means gliding.
+- **Planner:** every 0.2 s it tries speeds 6, 9, 12 and 17, with and without a dive, 3.2 s ahead. It picks the cheapest, weighted **80% least effort, 20% fastest arrival**, with small penalties for switching plans.
+- **Dive:** starts with a wing stroke that throws the body over, then the wings tuck.
+- **Climb:** if the target is steeply above, it first aims up to 7 units behind itself, then sweeps up and forward.
+
+## Heading
+| Situation | What it does |
+|---|---|
+| Target ahead | Flies to it |
+| Target behind, less than 14 units | Flies backwards without turning |
+| Target behind, 14 or more | Reversal: brake, rear up, pivot, push off (2.1 s) |
+
+- **Turning momentum:** it keeps its turning direction only while turning, or within 0.35 s after. Otherwise it takes the shortest way round, which for a reversal is through the side facing the viewer.
+
+## Attacks
+Click for a random one, or press `1`, `2`, `3`.
+
+| | Claw | Bite | Breath |
+|---|---|---|---|
+| Distance kept | close | close | far |
+| Wind-up | 0.66 s | 0.72 s | 0.8 s |
+| Strike | 0.23 s | 0.19 s | 0.2 s, then 1 s of breath |
+| Recovery | 0.8 s | 0.75 s | 0.65 s |
+| Aimed by | shoulder and elbow | neck | head |
+
+- It comes in from above where it can, and faces the prey without turning if the prey is ahead.
+- The elbow is a one-way hinge, so the arm bends like an animal's front leg.
+- **Hit or miss:** claw and bite must get within 1.6 units of the orb's centre.
+  - Hit: short freeze, rebound, recoil, view jolt, burst.
+  - Miss: the body carries on through and there is no rebound.
+- The breath always connects.
+
+## Neck and head
+- One neck posture in every non-attack state: an arched S with the head looking down.
+- In a dive it dips a little with the body.
+- The head looks down its nose at the target, and holds steady while the body rocks.
+- Side-to-side swing is kept small, as for an animal with eyes on the sides of its head.
+
+## Body, limbs and tail
+- The tail counters pitch, wingbeat and turns. The movement starts at the hips and travels to the tip.
+- The chest and waist flex slightly with the neck, tail and wingbeat.
+- Forelegs paddle slowly, like swimming. Fingers stay still except when braking or clawing.
+- A hand that drifts into the view ahead of the eyes is lowered.
+- **Wing clearance:** the wings are treated as thicker than they are. A wing that comes too close to the body is eased towards a safe pose.
+
+## Idle
+After 4 s without pointer movement, while hovering, it sometimes turns its neck to look at the viewer with its chin up, or snorts a puff of smoke. The body does not turn.
+
+## Sound
+All sounds are generated in code and start after the first click or key press. `M` mutes.
+
+## Known limits
+- Lift is scripted, not aerodynamic.
+- The reversal and launch of a dive are choreographed.
+- When to back up, reverse or take a run-up is decided by fixed rules, not by the planner.
+- Wing clearance leaves out the wing socket, head and front paws.

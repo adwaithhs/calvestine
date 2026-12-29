@@ -6,7 +6,7 @@ Read this first. Before building something, look here for whether it already exi
 
 | What | File | Holds |
 |---|---|---|
-| **Dragon flight demo** | `assets/viewers/dragon.html` | The most developed work on the dragon: flying, wingbeat, turns, dives, attacks, idle, sound. Mapped in [dragon-flight.md](dragon-flight.md) |
+| **Dragon flight demo** | `assets/viewers/dragon.html` | The most developed work on the dragon: flying, wingbeat, turns, dives, attacks, idle, sound. Decisions in [dragon-logic.md](dragon-logic.md), code mapped in [dragon-flight.md](dragon-flight.md) |
 | Wraith model demo | `assets/viewers/wraith.html` | The wraith as built: the owner's Blender mesh, chains painted onto the cloak, rope darts, emblem, eyes, daggers with runes |
 
 Both `.glb` files in `assets/models/` are exported from these two (`scripts/export-assets.mjs`, `npm run assets`).
