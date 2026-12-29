@@ -19,6 +19,8 @@ not have a playable dragon.
 - [ ] Controller UI for the dragon: pilot.html now runs the flight demo's flying and attacks on the game's dragon, with
       lightning breath, the charged burst, a lagging camera and a readout and camera views (owner is trying it). The game's own dragon still uses its simple wing clips
 - [ ] Wing membranes come apart at the joints when seen from behind or above (the demo only showed the side)
+- [x] A flying course of buildings and rings on pilot.html, and a flight check (`npm run check:dragon`)
+- [ ] The claw strike sometimes falls just short (the check reports it)
 - [ ] Have it move through a place like the game scene
 - [ ] Walking all over the moving dragon, tested on its own course like this one
 

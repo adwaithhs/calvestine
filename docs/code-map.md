@@ -16,6 +16,8 @@ Both `.glb` files in `assets/models/` are exported from these two (`scripts/expo
 | What | Where | Tried on |
 |---|---|---|
 | Model, wing clips, collision | `src/dragon.js` | `dragon.html` |
+| Dragon's flying course | `src/levels/dragon-course.js` | `pilot.html` |
+| Dragon's flight check | `src/check/dragon.js` | `npm run check:dragon` |
 | Flying and attacks | `src/dragon-flight.js` | `pilot.html` |
 | Charge warnings | `src/warnings.js` | `dragon.html` |
 | Lightning bolt shapes | `src/bolt.js` | `bolt.html` |

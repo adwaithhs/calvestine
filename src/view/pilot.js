@@ -8,6 +8,7 @@ import {createDragonFlight} from '../dragon-flight.js';
 import {load} from '../load.js';
 import {addAtmosphere} from '../stage.js';
 import {createDebug} from '../debug.js';
+import {createDragonCourse} from '../levels/dragon-course.js';
 
 const renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -38,6 +39,21 @@ const around = (v, c) => c + THREE.MathUtils.euclideanModulo(v - c + TILE / 2, T
 
 const dragon = createDragon(await load(dragonGLB));
 const flight = createDragonFlight({dragon, scene});
+// the course starts where the dragon does; the pillars are the open field's
+const course = createDragonCourse(scene);
+let racing = false;
+course.group.visible = false;
+const START = {pos: flight.at.pos.clone(), vel: flight.at.vel.clone()};
+function setCourse(on) {
+  racing = on;
+  course.group.visible = on;
+  restart();
+}
+function restart() {
+  course.reset();
+  flight.place(START.pos, START.vel);
+  look = Math.PI / 2; tilt = 0; followed = false; steering = false;
+}
 
 // ---- buttons and keys
 const bar = document.getElementById('bar');
@@ -91,6 +107,7 @@ const below = new THREE.DirectionalLight(0xc9d6e6, 2);      // for the bottom vi
 below.position.set(10, -60, 15);
 below.visible = false;
 scene.add(below);
+row('Course', [['buildings', 'Buildings', () => setCourse(!racing), () => racing], ['restart', 'Restart', restart]]);
 // where the camera stands, as turns from the direction you look: it stays there until another is picked
 const VIEWS = {behind: [0, 0], front: [Math.PI, 0], left: [-Math.PI / 2, 0], right: [Math.PI / 2, 0],
   top: [0, -1.5], bottom: [0, 1.5]};
@@ -178,7 +195,9 @@ function view(dt) {
   // under the ground (the bottom view, flying low): leave it all out, or it hides the dragon
   const under = camera.position.y < 0;
   grid.visible = !under;
-  for (const p of pillars) p.m.visible = !under;
+  for (const p of pillars) p.m.visible = !under && !racing;
+  if (racing) course.see(camera, at.pos);
+  course.group.visible = racing && !under;
   sky.position.copy(camera.position);                      // or it is left behind after a long flight
   below.visible = side === 'bottom';
   sky.visible = side !== 'bottom';                         // overhead is near black: the plain slate shows it better
@@ -225,7 +244,10 @@ function step(dt) {
   flight.reverse(held.has('KeyS') && !held.has('KeyW'));
   flight.pace(SPEEDS[speed][1]);
   place();
-  for (let i = 0; i < 3; i++) flight.step(dt / 3);
+  for (let i = 0; i < 3; i++) {
+    flight.step(dt / 3);
+    if (racing) course.update(flight.at.pos, flight.at.vel, dt / 3);
+  }
   flight.draw(dt);
 }
 // what the dragon is doing, in numbers
@@ -234,7 +256,7 @@ const debug = createDebug(renderer, resize, ['all on', 'half resolution']);
 const deg = a => Math.round(THREE.MathUtils.radToDeg(a));
 function readout() {
   const at = flight.at, i = flight.info;
-  return `${flight.state}\nspeed ${at.speed.toFixed(1)} (aims for ${i.planned})\nheight ${at.pos.y.toFixed(1)}\n` +
+  return `${racing ? course.status(at.pos, look) + '\n' : ''}${flight.state}\nspeed ${at.speed.toFixed(1)} (aims for ${i.planned})\nheight ${at.pos.y.toFixed(1)}\n` +
     `climb ${at.vel.y.toFixed(1)}\nheading ${(deg(i.yaw) % 360 + 360) % 360}\npitch ${deg(i.pitch)}  bank ${deg(i.bank)}\n` +
     `effort ${i.effort.toFixed(2)}  flap ${i.beat.toFixed(2)}  tuck ${i.fold.toFixed(2)}\ntarget ${at.target.distanceTo(at.pos).toFixed(0)} away\n` +
     `camera lag ${focus.distanceTo(aim.copy(at.pos).setY(at.pos.y + 5)).toFixed(1)}\n`;
@@ -256,4 +278,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   debug.frame(t0, true, t1 - t0, performance.now() - t1, slow < 1 ? 'slow' : '', readout());
 });
-if (location.hash.includes('test')) window.pilot = {flight, turnView, held, step: sec => { for (let i = 0; i < sec * 60; i++) { step(1 / 60); view(1 / 60); } }, camera};
+if (location.hash.includes('test')) window.pilot = {flight, course, setCourse, turnView, held, step: sec => { for (let i = 0; i < sec * 60; i++) { step(1 / 60); view(1 / 60); } }, camera};

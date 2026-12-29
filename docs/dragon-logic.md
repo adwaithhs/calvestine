@@ -107,6 +107,10 @@ Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fi
   - Miss: the body carries on through and there is no rebound.
 - The breath always connects.
 
+**Charged burst** (warns whoever is riding it): arcs crawl over the whole hide from the head outwards, thicker and
+faster, then bolts go out every way with a jagged flat ring (owner picked this, 29 Dec 2026; a shell around it looked
+like an egg).
+
 ## Neck and head
 - One neck posture in every non-attack state: an arched S with the head looking down.
 - In a dive it dips a little with the body.

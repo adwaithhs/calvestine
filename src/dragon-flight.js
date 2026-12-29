@@ -594,6 +594,9 @@ return {
   // where to fly to. byHand: the player has just moved it, so it is not left alone
   point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
+  // put it somewhere afresh: at pos, moving at vel and facing that way
+  place(pos,vel){P.copy(pos);V.copy(vel);A.set(0,0,0);yaw=course=Math.atan2(vel.x,vel.z);yawRate=pitch=bank=0;spin=0;
+    atk=queued=man=tip=null;burstAt=null;prey.visible=false;target.copy(pos).addScaledVector(vel,2);mouse.copy(target)},
   // turn the head to a point, or back again with null
   lookAt(at){watched=!!at;if(at)watch.copy(at)},
   reverse(on){reversing=on},                 // fly backwards towards a target behind, without turning

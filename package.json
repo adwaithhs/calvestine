@@ -9,6 +9,7 @@
     "assets": "node scripts/export-assets.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
+    "check:dragon": "node scripts/check.mjs dragon",
     "serve": "python3 -m http.server 8000 -d dist"
   },
   "devDependencies": {

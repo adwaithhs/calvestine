@@ -30,7 +30,7 @@ The demo flies side-on in one upright plane. The module flies any way round, ove
 | Claw strike | 1 | `attack`, `attackClock`, `attackPose`, `reachArm` (leg IK) |
 | Bite | 2 | same, `aimNeck` (neck IK) |
 | Lightning breath (was fire) | 3 | same, `breathe` |
-| Charged burst (not in the demo) | 4 | `warnings`, `dragon.warn` and `dragon.overlay` in `src/dragon.js` |
+| Charged burst (not in the demo): arcs crawl over the hide, then bolts and a ring go out | 4 | `createBurst` in `src/warnings.js`; `warnings`, `dragon.warn` and `dragon.overlay` |
 | Click or tap attacks with one of the three at random | click | `attack` |
 | Snort (left alone); look at a point (`lookAt`, unused so far) | left alone | `idleClock`, `idlePose`, `snortNod` |
 
@@ -61,6 +61,14 @@ still be told to do these (`setAuto`, `moves`), but the page no longer has contr
 - It never jolts. A hit still freezes for a moment and throws shards.
 - A panel at the top left shows state, speed, height, climb, heading, pitch, bank, wing effort, flap and tuck, distance
   to the target, camera lag and frame rate. Without numbers the owner could not tell what was happening.
+
+### Course and check
+
+- **Course** (`src/levels/dragon-course.js`): upright blocks as buildings and nine rings to fly through in order. Walls
+  stop the dragon and a hit is counted. Buildings in front of the camera are seen through. `buildings` turns it on.
+- **Check** (`npm run check:dragon`, `src/check/dragon.js`): flies it without a screen and fails if the downstroke stops
+  pushing downward, the wings visibly make too little lift, a wing joint flickers, claw or jaws miss, or an effect is
+  left showing. The lift figure is a rough plate estimate, only good for comparing with level flight.
 
 ## How the movement is made
 

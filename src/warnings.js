@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import {createBolt, BOLT, jumble} from './bolt.js';
 
-const glowing = (color, opacity = 1) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false});
 const BOLTS = 6;
 
 // body: the node the dragon model hangs from. head: its head bone. Both must be in their rest pose.
@@ -38,32 +37,13 @@ export function createWarnings(body, head) {
   const bolts = Array.from({length: BOLTS}, (_, i) => createBolt(i % 3 ? yellow : white));
   breath.add(core, shell, ...bolts.map(b => b.mesh));
 
-  // ---- charged burst: a faceted shell assembles around the dragon, then bursts outward and throws off whoever is on it
-  const all = new THREE.Box3();
-  body.traverse(o => {
-    let n = o; while (n && !n.name.startsWith('wing')) n = n.parent;          // wings stick out of the shell
-    if (o.isMesh && !n) all.expandByObject(o);
-  });
-  all.applyMatrix4(toBody);
-  const burstShell = new THREE.Group(), half = all.getSize(new THREE.Vector3()).multiplyScalar(.62);
-  burstShell.position.copy(all.getCenter(new THREE.Vector3()));
-  const ball = new THREE.IcosahedronGeometry(1, 1), p = ball.attributes.position;
-  const panels = Array.from({length: p.count / 3}, (_, i) => {
-    const corners = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, i * 3 + k).multiply(half));
-    const centre = corners.reduce((a, c) => a.add(c), new THREE.Vector3()).divideScalar(3);
-    const geo = new THREE.BufferGeometry().setFromPoints(corners.map(c => c.sub(centre).multiplyScalar(.93)));
-    const panel = new THREE.Mesh(geo, glowing(0xfff1a0));
-    const rim = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({color: 0xfffbe0, transparent: true, depthWrite: false}));
-    panel.material.side = THREE.DoubleSide;
-    panel.add(rim);
-    burstShell.add(panel);
-    return {panel, rim, centre, order: (i * .618) % 1};
-  });
-  body.add(burstShell);
+  // ---- charged burst: arcs crawl over the whole hide, where whoever is riding it stands, thicker and faster until it
+  // lets go: bolts out every way and a jagged ring spreading flat.
+  const burst = createBurst(body, {yellow, white});
 
   return function update(warning) {
     breath.visible = warning?.kind === 'breath';
-    burstShell.visible = warning?.kind === 'burst';
+    burst.group.visible = warning?.kind === 'burst';
     if (!warning) return;
     const t = warning.t;
     if (breath.visible) {
@@ -87,15 +67,88 @@ export function createWarnings(body, head) {
         const forks = i % 2 ? 0 : BOLT.forks;                     // every other one is forked
         bolt.shape(from, way.multiplyScalar(r * .8), seed + 5, BOLT, forks);
       });
-    } else {
-      const release = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
-      const flicker = t > .65 && !release ? .5 + .5 * Math.sin(t * 170) : 0;
-      for (const {panel, rim, centre, order} of panels) {
-        const arrive = THREE.MathUtils.smoothstep(t, order * .5, order * .5 + .2);
-        panel.position.copy(centre).multiplyScalar(1 + .5 * (1 - arrive) + .9 * release);
-        panel.material.opacity = arrive * (.07 + .16 * flicker + .4 * (release > 0)) * (1 - release);
-        rim.material.opacity = arrive * (.55 + .45 * flicker) * (1 - release);
-      }
-    }
+    } else burst.update(t);
   };
+}
+
+// Where the arcs run: from bone to bone along the spine, out along the wings and down the legs.
+const SPINE = ['head', 'neck3', 'neck2', 'neck1', 'chest', 'waist', 'hips', 'tail1', 'tail2', 'tail3', 'tail4'];
+const limbs = S => [['chest', `wing_${S}`, `wingfore_${S}`, `wingtip_${S}`, `wingtip_${S}+`],
+  ['chest', `arm_${S}`, `forearm_${S}`, `paw_${S}`], ['hips', `thigh_${S}`, `shin_${S}`, `foot_${S}`]];
+const RELEASE = .85, RAYS = 18, RING = 14, JUMPS = 7;
+
+function createBurst(body, {yellow, white}) {
+  body.updateWorldMatrix(true, true);
+  const toBody = body.matrixWorld.clone().invert();
+  // a point on the skin of a bone's own solids, kept in the bone's frame so that it rides along. A trailing + on the
+  // name asks for the far end of it (the wingtips).
+  const anchor = new Map();
+  function find(key) {
+    if (anchor.has(key)) return anchor.get(key);
+    const end = key.endsWith('+'), bone = body.getObjectByName(end ? key.slice(0, -1) : key), points = [];
+    for (const m of bone.children) if (m.isMesh) {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(toBody));
+    }
+    const wing = key.startsWith('wing');
+    const score = p => end ? Math.abs(p.x) : wing ? p.y : p.y - Math.abs(p.x) * .6;     // on top, near the middle
+    const best = points.reduce((a, p) => score(p) > score(a) ? p : a);
+    best.y += .35;                                                                      // just clear of the hide
+    const found = {bone, local: bone.worldToLocal(body.localToWorld(best.clone())), at: new THREE.Vector3()};
+    anchor.set(key, found);
+    return found;
+  }
+  const links = [];                                          // head to tail first, then out along each limb
+  const chain = (names, start) => names.slice(1).forEach((name, i) => links.push({a: find(names[i]), b: find(name), order: start + i / 16}));
+  chain(SPINE, 0);
+  for (const S of ['L', 'R']) limbs(S).forEach((names, i) => chain(names, .2 + i * .15));
+  const points = [...anchor.values()];
+
+  const group = new THREE.Group();
+  body.add(group);
+  const make = i => { const bolt = createBolt(i % 3 ? yellow : white); group.add(bolt.mesh); return bolt; };
+  const arcs = links.map((l, i) => make(i)), jumps = Array.from({length: JUMPS}, (_, i) => make(i)),
+    rays = Array.from({length: RAYS}, (_, i) => make(i)), ring = Array.from({length: RING}, (_, i) => make(i));
+  const centre = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3();
+  // a bolt of a given radius, whatever its length
+  function draw(bolt, a, b, seed, radius, forks = 0) {
+    bolt.shape(a, b, seed, {...BOLT, kinks: 5, zigzag: .9, thickness: radius / Math.max(a.distanceTo(b), .5)}, forks);
+    bolt.mesh.visible = true;
+  }
+
+  function update(t) {
+    body.updateWorldMatrix(true, true);
+    const inverse = body.matrixWorld.clone().invert();
+    for (const p of points) p.at.copy(p.local).applyMatrix4(p.bone.matrixWorld).applyMatrix4(inverse);
+    for (const bolt of group.children) bolt.visible = false;
+    const u = THREE.MathUtils.clamp((t - RELEASE) / (1 - RELEASE), 0, 1);
+    const flash = Math.floor(t * t * 90);                    // new paths, ever faster
+    if (!u) {
+      const charge = t / RELEASE;
+      links.forEach((l, i) => {
+        if (charge < l.order * .7) return;                                  // it spreads from the head
+        if (jumble(flash * 13 + i * 7) > .75 - charge) return;              // and crawls: not all at once
+        const pulse = Math.max(0, 1 - Math.abs((charge * 4) % 1 - l.order) * 6);
+        draw(arcs[i], l.a.at, l.b.at, flash * 31 + i * 17, .1 + .3 * charge + .25 * pulse, charge > .6 ? 1 : 0);
+      });
+      for (let i = 0; i < JUMPS && i < (charge - .5) * 2 * JUMPS; i++) {
+        const pick = k => points[Math.floor(Math.abs(jumble(flash * 7 + i * 11 + k)) * points.length)];
+        const a = pick(1), b = pick(2);
+        if (a !== b) draw(jumps[i], a.at, b.at, flash * 5 + i, .12 + .2 * charge, 2);
+      }
+    } else {
+      centre.copy(find('chest').at).lerp(find('hips').at, .5);
+      const thin = .6 * (1 - u * .8), out = 6 + 40 * Math.sqrt(u);
+      rays.forEach((bolt, i) => {
+        const y = 1 - 2 * (i + .5) / RAYS, a = i * 2.4, flat = Math.sqrt(1 - y * y);
+        to.set(Math.cos(a) * flat, y, Math.sin(a) * flat).multiplyScalar(out * (1 + .2 * jumble(i + flash))).add(centre);
+        from.copy(to).sub(centre).multiplyScalar(.45 * u).add(centre);      // the tail of each leaves the body
+        draw(bolt, to, from, flash + i * 19, thin, 2);
+      });
+      const at = (k, v) => v.set(Math.cos(k / RING * Math.PI * 2), .03 * jumble(k + flash), Math.sin(k / RING * Math.PI * 2))
+        .multiplyScalar(out * 1.15 * (1 + .08 * jumble(k * 3 + flash))).add(centre);
+      ring.forEach((bolt, i) => draw(bolt, at(i, from), at((i + 1) % RING, to), flash + i * 23, thin * 1.4));
+    }
+  }
+  return {group, update};
 }

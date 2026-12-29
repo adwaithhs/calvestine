@@ -1,0 +1,117 @@
+// Flies the dragon without a screen and measures what can be measured of whether it looks right. Run with
+// `npm run check:dragon`. It cannot judge looks; it catches wings that do not push where the body is going, joints that
+// flicker, attacks that miss and effects that are left behind.
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import dragonGLB from '../../assets/models/dragon.glb';
+import {createDragon} from '../dragon.js';
+import {createDragonFlight} from '../dragon-flight.js';
+
+// what counts as wrong
+const LIMITS = {
+  down: .55,          // share of the wingtip's travel on the downstroke that is downward, not fore and aft
+  lift: .6,           // lift the wings visibly make, against level flight
+  twitch: 2,          // times a second a wing joint jumps one way and straight back
+  miss: 1.6,          // claw and jaws: how near the target they must come
+};
+let seed = 1;
+Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;     // the same every run
+
+const loader = new GLTFLoader();
+loader.register(parser => { parser.textureLoader = {load: (url, done) => done(new THREE.Texture()), setRequestHeader() {}}; parser.loadTexture = async () => new THREE.Texture(); return {name: 'no-textures'}; });
+const gltf = await loader.parseAsync(dragonGLB.buffer.slice(dragonGLB.byteOffset, dragonGLB.byteOffset + dragonGLB.byteLength), '');
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const dragon = createDragon(gltf), scene = new THREE.Scene(), flight = createDragonFlight({dragon, scene});
+const bone = n => dragon.group.getObjectByName(n);
+const joints = ['wing', 'wingfore', 'wingtip'].flatMap(n => [bone(n + '_L'), bone(n + '_R')]);
+
+// every face of the wings, to work out what air they push
+const faces = dragon.parts.filter(m => m.userData.wing).flatMap(m => m.userData.convex.tris.map(t => ({m, t, was: null})));
+function push(dt) {
+  let up = 0;
+  for (const f of faces) {
+    const c = f.m.localToWorld(f.t.getMidpoint(V3()));
+    if (f.was) {
+      const v = c.clone().sub(f.was).divideScalar(dt);
+      const [a, b, d] = [f.t.a, f.t.b, f.t.c].map(p => f.m.localToWorld(p.clone()));
+      const n = b.sub(a).cross(d.sub(a)), area = n.length() / 2;
+      const into = v.dot(n.normalize());
+      if (into > 0) up -= area * into * into * n.y;                      // only the side that meets the air
+    }
+    f.was = c;
+  }
+  return up;
+}
+
+// Runs for some seconds, keeping the target where `aim` says, and measures.
+function run(seconds, aim) {
+  const tip = bone('wingtip_L'), was = joints.map(j => j.quaternion.clone()), turned = joints.map(() => V3());
+  let prev = null, down = 0, along = 0, lift = 0, twitch = 0, miss = null;
+  faces.forEach(f => f.was = null);
+  const dt = 1 / 60;
+  for (let i = 0; i < seconds * 60; i++) {
+    if (aim) flight.point(aim(flight.at), true);
+    for (let k = 0; k < 3; k++) flight.step(dt / 3);
+    flight.draw(dt);
+    scene.updateMatrixWorld(true);
+    if (flight.miss !== null) miss = flight.miss;
+    const w = tip.localToWorld(V3()).sub(flight.at.pos), yaw = flight.info.yaw;
+    if (prev) {
+      const d = w.clone().sub(prev);
+      if (d.y < 0) { down -= d.y; along += Math.abs(d.x * Math.sin(yaw) + d.z * Math.cos(yaw)); }
+    }
+    prev = w;
+    lift += push(dt);
+    joints.forEach((j, n) => {
+      const q = j.quaternion.clone().multiply(was[n].clone().invert()), s = q.w < 0 ? -1 : 1;
+      const now = V3(q.x, q.y, q.z).multiplyScalar(2 * s * 180 / Math.PI);                // degrees this frame, as a vector
+      if (i > 1 && now.length() > 4 && turned[n].length() > 4 && now.angleTo(turned[n]) > 2.6) twitch++;
+      turned[n] = now;
+      was[n].copy(j.quaternion);
+    });
+  }
+  return {down: down / (down + along), lift: lift / (seconds * 60), twitch: twitch / seconds, miss};
+}
+
+function effectsLeft() {
+  let count = 0;
+  scene.traverseVisible(o => { if (o.isMesh && o.geometry.attributes.position.count === 4680 && o.geometry.drawRange.count > 0) count++; });
+  return count;
+}
+
+const problems = [];
+const check = (name, what, value, ok) => { if (!ok) problems.push(`${name}: ${what} ${value}`); return ok ? '' : ' !'; };
+const start = () => flight.place(V3(0, 30, 0), V3(10, 0, 0));
+const ahead = (dx, dy, dz) => at => V3(at.pos.x + dx, Math.max(at.pos.y + dy, 8), at.pos.z + dz);
+
+console.log('flying        downstroke   lift   twitches/s');
+let level = 0;
+for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], ['climbing', ahead(35, 0, 0), ahead(25, 25, 0)],
+  ['hovering', null, null], ['backing up', ahead(35, 0, 0), at => V3(at.pos.x - 8, at.pos.y, at.pos.z)]]) {
+  start();
+  run(4, before);
+  if (!before) run(3, null);
+  const r = run(4, aim);
+  level ||= r.lift;
+  const lift = r.lift / level;
+  console.log(name.padEnd(14) + (r.down.toFixed(2) + check(name, 'downstroke share', r.down.toFixed(2), r.down >= LIMITS.down)).padEnd(13) +
+    (lift.toFixed(2) + check(name, 'lift', lift.toFixed(2), lift >= LIMITS.lift)).padEnd(7) +
+    r.twitch.toFixed(1) + check(name, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch));
+}
+
+console.log('\nattacks       miss    twitches/s   effects left   moved after');
+for (const kind of ['claw', 'bite', 'breath', 'burst']) {
+  start();
+  run(4, ahead(35, 0, 0));
+  run(2, null);
+  if (kind === 'burst') flight.burst(); else flight.attack(kind, ahead(20, 0, 0)(flight.at));
+  const r = run(8, null), end = flight.at.pos.clone();
+  run(4, null);
+  const left = effectsLeft(), moved = end.distanceTo(flight.at.pos), melee = kind === 'claw' || kind === 'bite';
+  console.log(kind.padEnd(14) + (melee ? (r.miss?.toFixed(2) ?? 'never') + check(kind, 'miss', r.miss?.toFixed(2), r.miss !== null && r.miss < LIMITS.miss) : '-').padEnd(8) +
+    (r.twitch.toFixed(1) + check(kind, 'twitches a second', r.twitch.toFixed(1), r.twitch <= LIMITS.twitch)).padEnd(13) +
+    (left + check(kind, 'effects left showing', left, !left)).toString().padEnd(15) + moved.toFixed(1));
+}
+
+console.log(problems.length ? `\nFAIL\n  ${problems.join('\n  ')}` : '\nOK');
+process.exitCode = problems.length ? 1 : 0;
