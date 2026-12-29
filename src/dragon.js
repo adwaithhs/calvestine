@@ -113,7 +113,7 @@ export function createDragon(gltf) {
   }
 
   const lit = new Map();
-  function flash(part) { lit.set(part, {t: .15, was: lit.get(part)?.was ?? part.material.emissive.getHex()}); part.material.emissive.set(0xbb8866); part.visible = true; }
+  function flash(part) { lit.set(part, {t: .15, was: lit.get(part)?.was ?? part.material.emissive.getHex()}); part.material.emissive.set(0x8899bb); part.visible = true; }
   function fade(dt) {
     for (const [part, f] of lit) if ((f.t -= dt) <= 0) { part.material.emissive.setHex(f.was); part.visible = false; lit.delete(part); }
   }

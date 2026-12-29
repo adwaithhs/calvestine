@@ -1,8 +1,9 @@
-// The dusk sky and lights, shared by the game and the view pages so that colours match everywhere.
-// Warm haze at the horizon, indigo overhead. Nothing green or saturated, so the dragon and the wraith stand out.
+// The night sky and lights, shared by the game and the view pages so that colours match everywhere.
+// The theme's slate: pale enough at the horizon to show a dark figure against, near black overhead. No warm tones, and
+// nothing saturated, so the dragon and the wraith stand out.
 import * as THREE from 'three';
 
-const HORIZON = 0xc9958a, MID = 0x77618a, ZENITH = 0x2c3158;
+const HORIZON = 0x5c6d7e, MID = 0x2b3947, ZENITH = 0x0b0f13;
 
 export function addAtmosphere(scene) {
   scene.background = new THREE.Color(HORIZON);
@@ -16,8 +17,8 @@ export function addAtmosphere(scene) {
   }
   sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sky.renderOrder = -1; sky.frustumCulled = false;
-  const sun = new THREE.DirectionalLight(0xffcb98, 2.6); sun.position.set(60, 55, 25);
-  const fill = new THREE.DirectionalLight(0x9a92e8, .9); fill.position.set(-30, 20, -40);
-  scene.add(sky, new THREE.HemisphereLight(0xd8d2f4, 0x523c46, 2.5), sun, fill);
+  const sun = new THREE.DirectionalLight(0xe4ecf7, 2.4); sun.position.set(60, 55, 25);
+  const fill = new THREE.DirectionalLight(0x7f9cc4, 1); fill.position.set(-30, 20, -40);
+  scene.add(sky, new THREE.HemisphereLight(0xc9d6e6, 0x2c333c, 2.5), sun, fill);
   return sky;
 }

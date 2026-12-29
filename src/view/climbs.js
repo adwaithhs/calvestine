@@ -2,8 +2,8 @@
 // held in turn, over and over.
 import * as THREE from 'three';
 
-const material = new THREE.MeshLambertMaterial({color: 0x8c7b87, flatShading: true, transparent: true, opacity: .5, depthWrite: false});
-const lines = new THREE.LineBasicMaterial({color: 0x2a2233});
+const material = new THREE.MeshLambertMaterial({color: 0x6f7d8c, flatShading: true, transparent: true, opacity: .5, depthWrite: false});
+const lines = new THREE.LineBasicMaterial({color: 0x0b0f13});
 
 // blocks: [width, height, depth, x, y, z, tilt]. keys: [right, forward, seconds]
 export function build(blocks) {

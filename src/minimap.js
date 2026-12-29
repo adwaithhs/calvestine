@@ -42,7 +42,7 @@ export function createMinimap(canvas, colliders) {
 
     const dot = (p, colour, r) => { g.fillStyle = colour; g.beginPath(); g.arc(...held(p), r, 0, Math.PI * 2); g.fill(); };
     dot(beast, '#ff6b78', 5);
-    if (target) { dot(target, '#000', 8); dot(target, '#ffd34d', 6); }
+    if (target) { dot(target, '#000', 8); dot(target, '#589dd6', 6); }
     // you: an arrow pointing the way you face
     g.save(); g.translate(half, half); g.rotate(a - heading);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill();

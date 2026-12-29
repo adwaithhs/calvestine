@@ -8,19 +8,19 @@ function curve(width, x, face) {
   const shape = new THREE.Shape().moveTo(0, 0).lineTo(-FILLET, 0).absarc(-FILLET, FILLET, FILLET, -Math.PI / 2, 0).lineTo(0, 0);
   const geo = new THREE.ExtrudeGeometry(shape, {depth: width, bevelEnabled: false, curveSegments: 16});
   geo.rotateY(-Math.PI / 2).translate(width / 2, 0, 0);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: 0xaa9284, flatShading: true}));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: 0x8592a0, flatShading: true}));
   mesh.position.set(x, 0, face);
   return mesh;
 }
 
-const STONE = 0x8c7b87, SAND = 0xaa9284, DARK = 0x756c80, PALE = 0xb4a08e;
+const STONE = 0x6f7d8c, SAND = 0x8592a0, DARK = 0x56626f, PALE = 0x98a5b3;
 
 export default {
   title: 'Obstacle course',
   route,
   spawn: [0, .75, -84], yaw: 0,
   build({box, scene}) {
-    box(320, 2, 320, 0x3b2f3d, scene, 0, -1, 0);
+    box(320, 2, 320, 0x232a33, scene, 0, -1, 0);
     const block = (w, h, d, x, z, colour) => box(w, h, d, colour, scene, x, h / 2, z);
     // 1. steps to jump up
     [1.6, 3.2, 4.8].forEach((h, i) => block(8, h, 6, 0, -48 + i * 8, i % 2 ? SAND : STONE));

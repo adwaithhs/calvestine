@@ -53,7 +53,7 @@ in `src/dragon-flight.js`).
 | R | keep flying | On by default on touch screens |
 | V | easy pace | |
 | 1 2 3 4 | claw, bite, breath, burst | Towards where you look; a click or tap attacks that spot |
-| Z X | look at me, snort | |
+| X | snort | |
 | T | auto on or off | |
 | O P M | slow time, pause, mute | |
 

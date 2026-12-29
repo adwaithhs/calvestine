@@ -170,8 +170,8 @@ function replan(t){let best=null,bc=1e9;for(const o of OPTIONS){if(o.dive&&t.y-P
 
 // ---- attacks: fly into range, wind up, strike, recover. IK makes the claw or jaws land on the spot.
 let atk=null,queued=null;
-const prey=new THREE.Mesh(new THREE.IcosahedronGeometry(.85),new THREE.MeshBasicMaterial({color:0xffc400}));prey.visible=false;scene.add(prey);
-const shards=Array.from({length:14},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.4),new THREE.MeshBasicMaterial({color:0xffe27a}));m.visible=false;scene.add(m);return{m,v:new THREE.Vector3(),life:0}});
+const prey=new THREE.Mesh(new THREE.IcosahedronGeometry(.85),new THREE.MeshBasicMaterial({color:0xe0484e}));prey.visible=false;scene.add(prey);
+const shards=Array.from({length:14},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.4),new THREE.MeshBasicMaterial({color:0xe6ebf1}));m.visible=false;scene.add(m);return{m,v:new THREE.Vector3(),life:0}});
 function burst(p){for(const s of shards){s.m.visible=true;s.life=.6;s.m.position.copy(p);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(9+Math.random()*9)}}
 function attack(kind,at=target){
   const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),at:at.clone().setY(Math.max(at.y,LOW-4))};
@@ -383,7 +383,6 @@ const moves={
   back(){if(!free())return;const on=!own.back;stopMoves();own.back=on;if(on&&(target.x-P.x)*Math.sin(course)+(target.z-P.z)*Math.cos(course)>-3)say('Aim behind it to back up')},
   glide(){if(!free())return;const on=!own.glide;if(on&&V.length()<5)return say('Too slow to glide: fly somewhere first');stopMoves();own.glide=on},
   hover(){if(!free())return;const on=!own.hover;stopMoves();if(on)own.hover=new THREE.Vector3(P.x+V.x*.4,Math.max(P.y,LOW),P.z+V.z*.4)},
-  look(){if(atk||man)return say('Busy');idle={kind:'look',t:0,len:4,puffed:false,asked:true}},
   snort(){if(atk||man)return say('Busy');idle={kind:'snort',t:0,len:1.3,puffed:false,asked:true}},
 };
 

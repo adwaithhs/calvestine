@@ -52,8 +52,8 @@ export function createWarnings(body, head) {
     const corners = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, i * 3 + k).multiply(half));
     const centre = corners.reduce((a, c) => a.add(c), new THREE.Vector3()).divideScalar(3);
     const geo = new THREE.BufferGeometry().setFromPoints(corners.map(c => c.sub(centre).multiplyScalar(.93)));
-    const panel = new THREE.Mesh(geo, glowing(0xffc978));
-    const rim = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({color: 0xffe6b0, transparent: true, depthWrite: false}));
+    const panel = new THREE.Mesh(geo, glowing(0xfff1a0));
+    const rim = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({color: 0xfffbe0, transparent: true, depthWrite: false}));
     panel.material.side = THREE.DoubleSide;
     panel.add(rim);
     burstShell.add(panel);

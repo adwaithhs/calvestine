@@ -47,6 +47,6 @@ Both `.glb` files in `assets/models/` are exported from these two (`scripts/expo
 |---|---|
 | Page templates | `src/pages/` |
 | Shared theme | `src/pages/theme.css` (`demo.css` lays it over the two demos) |
-| Sky in 3D pages (also the pilot page) | `src/stage.js` |
+| Sky and lights in 3D pages | `src/stage.js` |
 | Frame for view pages | `src/view/stage.js` |
 | Build | `scripts/build.mjs` |

@@ -6,9 +6,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export default {
   spawn: [0, 17, 0], yaw: 0,
   build({box, scene}) {
-    box(320, 2, 320, 0x3b2f3d, scene, 0, -1, 0);
+    box(320, 2, 320, 0x232a33, scene, 0, -1, 0);
     let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, shades = [0x8c7b87, 0xaa9284, 0x756c80, 0xb4a08e];
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, shades = [0x6f7d8c, 0x8592a0, 0x56626f, 0x98a5b3];
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
       const start = i === 0 && j === 0;
       if (!start && rnd() < .18) continue;

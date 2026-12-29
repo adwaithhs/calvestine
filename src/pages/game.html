@@ -20,11 +20,11 @@ canvas{display:block}
 #slow{inset:0;border:6px solid var(--blue);box-sizing:border-box;background:radial-gradient(transparent 50%,rgba(30,80,210,.4));display:none}
 #flash{inset:0;background:#bef;opacity:0}
 #tasks{display:none;position:fixed;left:12px;top:56px;padding:5px 9px;border-radius:3px;background:var(--veil);border-left:2px solid var(--red);color:var(--text);font-size:11px;line-height:1.45;cursor:pointer;user-select:none;-webkit-user-select:none}
-#tasks b,#tasks span,#tasks em{display:block} #tasks .done{color:var(--muted)} #tasks .next,#tasks em{color:var(--gold);font-style:normal;font-weight:700}
+#tasks b,#tasks span,#tasks em{display:block} #tasks .done{color:var(--muted)} #tasks .next,#tasks em{color:var(--blue);font-style:normal;font-weight:700}
 #map{display:none;position:fixed;right:8px;top:130px;width:140px;height:140px;pointer-events:none}
 .touch #map{top:8px;right:calc(100px + var(--sr,env(safe-area-inset-right)));width:96px;height:96px}
 .lefty #map{right:auto;left:calc(100px + var(--sl,env(safe-area-inset-left)))}
-.wp.goal{color:var(--gold);font-size:16px}
+.wp.goal{color:var(--blue);font-size:16px}
 .touch #tasks{top:46px;left:calc(58px + var(--sl,env(safe-area-inset-left)))}
 .lefty #tasks{left:auto;right:calc(62px + var(--sr,env(safe-area-inset-right)));top:46px}
 #auto{display:none;position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:30;align-items:center;gap:6px;padding:5px 8px;border-radius:3px;background:var(--veil);border-top:2px solid var(--red-mid);color:var(--text);font:11px/1.35 ui-monospace,monospace;white-space:pre}

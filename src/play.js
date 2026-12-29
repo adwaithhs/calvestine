@@ -102,7 +102,7 @@ const sens={look:1.8,aim:1.4,size:1,lefty:false,buzz:true,debug:true};
 try{Object.assign(sens,JSON.parse(localStorage.getItem('blinkSens')))}catch(e){}
 let aimMoved=0,rmb,held,aiming,god,cursor,target,dart,blend,flash;
 const keys={};
-const COLORS={LAND:0x66ffaa,WALL:0xffd34d,RIDE:0x6bc8ff,CLING:0x6bc8ff,AIR:0xffffff};
+const COLORS={LAND:0x66ffaa,WALL:0xb48cff,RIDE:0x6bc8ff,CLING:0x6bc8ff,AIR:0xffffff};
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const say=(s,t=1.6)=>{note=s;noteT=t};
 const wpos=w=>w.getWorldPosition(V());
@@ -208,7 +208,7 @@ function attack(){
     setTimeout(()=>{if(!won)return;$('result').textContent='You slew the dragon in '+elapsed.toFixed(0)+' seconds.';
       $('go').textContent=(TOUCH?'Tap':'Click')+' to play again';setPlaying(false);document.exitPointerLock?.()},1500)}
 }
-const sparks=Array.from({length:10},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.18),new THREE.MeshBasicMaterial({color:0xffe0a0}));m.visible=false;scene.add(m);return {m,v:V(),life:0}});
+const sparks=Array.from({length:10},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.18),new THREE.MeshBasicMaterial({color:0xe6ebf1}));m.visible=false;scene.add(m);return {m,v:V(),life:0}});
 function spark(at){for(const s of sparks){s.life=.35;s.m.visible=true;s.m.position.copy(at);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(6+Math.random()*6)}}
 
 /* ---- god's-eye aim ---- */
@@ -334,8 +334,8 @@ function updateView(real){
   hud(real,shown,color);
 }
 function hud(real,shown,color){
-  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.gliding?['GLIDING','#f9a']:S.surge>0?['SURGE','#fff']:onWall()?['ON WALL','#ffd34d']:S.ground&&S.up.y<-.5?['UPSIDE DOWN','#ffd34d']:S.cling?['CLINGING','#6bc8ff']
-    :S.ground?[onBeast(S.ground)?'RIDING THE BEAST':'ON FOOT',onBeast(S.ground)?'#6bc8ff':'#6fa']:S.hang>0?['FLOATING','#fff']:['FALLING','#f96'];
+  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.gliding?['GLIDING','#b48cff']:S.surge>0?['SURGE','#fff']:onWall()?['ON WALL','#ffd34d']:S.ground&&S.up.y<-.5?['UPSIDE DOWN','#ffd34d']:S.cling?['CLINGING','#6bc8ff']
+    :S.ground?[onBeast(S.ground)?'RIDING THE BEAST':'ON FOOT',onBeast(S.ground)?'#6bc8ff':'#6fa']:S.hang>0?['FLOATING','#fff']:['FALLING','#e0484e'];
   $('state').textContent=state;$('state').style.color=c;
   $('slow').style.display=aiming||dart?'block':'none';
   flash=Math.max(0,flash-real*1.8);$('flash').style.opacity=flash;

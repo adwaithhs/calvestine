@@ -18,13 +18,13 @@ addAtmosphere(scene);                                     // the game's sky and 
 
 // ---- ground and pillars, so that movement and height can be seen. They repeat round the dragon: there is no edge.
 const TILE = 640;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x4a3b48}));
-const grid = new THREE.GridHelper(1600, 80, 0x2f2634, 0x2f2634);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: 0x222a34}));
+const grid = new THREE.GridHelper(1600, 80, 0x3b4a5a, 0x3b4a5a);
 grid.position.y = .05;
 const shade = new THREE.Mesh(new THREE.CircleGeometry(6, 24).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .35, depthWrite: false}));
 scene.add(ground, grid, shade);
-const stone = new THREE.MeshLambertMaterial({color: 0x6d5b6b, flatShading: true});
+const stone = new THREE.MeshLambertMaterial({color: 0x56626f, flatShading: true});
 const rand = (i, n) => Math.abs((Math.sin(i * 91.7 + n) * 43758.5453) % 1);
 const pillars = Array.from({length: 150}, (_, i) => {
   const high = 4 + rand(i, 1) * 16, m = new THREE.Mesh(new THREE.BoxGeometry(3 + rand(i, 2) * 6, high, 3 + rand(i, 3) * 6), stone);
@@ -79,7 +79,7 @@ row('Move', [['turn round (Q)', 'KeyQ', turnRound], ['glide (E)', 'KeyE', moves.
   ['easy (V)', 'KeyV', () => easy = !easy, () => easy]]);
 row('Attack', [['claw (1)', 'Digit1', () => flight.attack('claw', ahead())], ['bite (2)', 'Digit2', () => flight.attack('bite', ahead())],
   ['breath (3)', 'Digit3', () => flight.attack('breath', ahead())], ['burst (4)', 'Digit4', () => flight.burst()]]);
-row('Mood', [['look at me (Z)', 'KeyZ', moves.look], ['snort (X)', 'KeyX', moves.snort]]);
+row('Mood', [['snort (X)', 'KeyX', moves.snort]]);
 row('Other', [['auto (T)', 'KeyT', () => flight.setAuto(!mode().auto), () => mode().auto],
   ['slow time (O)', 'KeyO', () => slow = slow === 1 ? .3 : 1, () => slow < 1], ['pause (P)', 'KeyP', () => playing = !playing, () => !playing],
   ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);

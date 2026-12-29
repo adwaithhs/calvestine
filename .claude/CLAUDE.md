@@ -13,4 +13,4 @@
 - `npm run check` measures the wraith's shape (stretch, creases, going into blocks) in every still pose. Run it after changing the body or cloak.
 - Work modularly: anything that belongs to one character is built and shown on its view page (`src/view/`), not through the game. The game imports the same module.
 - The front page only links to pages; it loads no scene.
-- The UI look lives in `src/pages/theme.css` (after SlRvb's ITS dark theme for Obsidian). Pages only lay things out.
+- The UI look lives in `src/pages/theme.css` (after SlRvb's ITS dark theme for Obsidian). Pages only lay things out. Colours follow that theme everywhere, 3D skies and scenery included: slate, near black, crimson, blue. No orange, tan, peach or pink.
