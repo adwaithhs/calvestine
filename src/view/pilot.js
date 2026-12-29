@@ -68,7 +68,7 @@ stage.row('Camera', Object.keys(VIEWS).map(name => [name, () => view = name]));
 stage.row('Dragon', [['start again', () => { flight.reset(); warning = null; speed.value = .35; }]]);
 
 // further off on a narrow (upright phone) screen, to keep the wings in
-const far = () => 44 * Math.max(1, .9 / stage.camera.aspect);
+const far = () => 56 * Math.max(1, .9 / stage.camera.aspect);
 const target = new THREE.Vector3(), offset = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function place(dt) {
   rig.position.copy(S.P).y += MIDDLE;
