@@ -2,7 +2,7 @@
 // "settings" gives the numbers to hand back.
 import * as THREE from 'three';
 import {createBolt, BOLT} from '../bolt.js';
-import {createStage} from './stage.js';
+import {createStage, covered} from './stage.js';
 
 const stage = createStage({distance: 20});
 const bar = document.getElementById('bar');
@@ -28,8 +28,8 @@ function arrange() {
     group.position.set(shown === 1 ? 0 : (i % 2 ? 2.4 : -2.4), shown === 1 ? 0 : (1 - Math.floor(i / 2)) * 2.8, 0);
   });
   const [wide, high] = shown === 1 ? [4.8, 3.5] : [9.6, 8.4];
-  const open = Math.max(.3, 1 - (bar.offsetHeight + 90) / innerHeight), reach = 2 * Math.tan(stage.camera.fov * Math.PI / 360);   // clear of the title too
-  stage.camera.position.set(0, 0, Math.max(high / (reach * open), wide / (reach * innerWidth / innerHeight)));
+  const {x, y} = covered(bar), open = Math.max(.3, 1 - (y + 90) / innerHeight), reach = 2 * Math.tan(stage.camera.fov * Math.PI / 360);   // clear of the title too
+  stage.camera.position.set(0, 0, Math.max(high / (reach * open), wide / (reach * (innerWidth - x) / innerHeight)));
 }
 
 const out = Object.assign(document.createElement('textarea'), {rows: 3, readOnly: true, hidden: true});

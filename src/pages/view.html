@@ -25,6 +25,12 @@ header a{color:var(--bright)} header .version{margin-left:auto;font-size:11px;co
 @media (max-width:500px){#dbg{font-size:9px;line-height:1.25}}
 #bar textarea{width:100%;font:12px monospace;user-select:text;-webkit-user-select:text}
 button{padding:4px 12px;min-height:36px}
+/* a wide screen has room beside the model, not under it: the panel goes down the right side */
+@media (min-width:900px) and (min-height:500px){
+  #bar:not(.flow){left:auto;top:43px;width:340px;max-height:none;border-top:0;border-left:2px solid var(--red-mid)}
+  #bar:not(.flow) .label,#bar:not(.flow) div:has(input[type=range]) .label{width:100%}
+  #bar:not(.flow).closed{bottom:auto;width:auto;border:0}
+}
 </style>
 </head>
 <body>

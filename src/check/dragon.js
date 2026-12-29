@@ -16,6 +16,7 @@ const LIMITS = {
   above: 4,           // claw and bite: how far above the target it gets before coming down on it
   steep: 55,          // claw and bite: degrees it may have to look down (more, and the target is under its chest)
   back: 1,            // claw and bite: how far it may back away while attacking
+  snap: 3,            // breath: degrees the head may swing sideways against the body in one frame (1/60 s)
   head: .85,          // steering left and right in turn: how much the head turns, against the body (it should be steadier)
 };
 let seed = 1;
@@ -124,6 +125,35 @@ for (const [name, before, aim] of [['level', ahead(35, 0, 0), ahead(35, 0, 0)], 
     if (m >= LIMITS.miss) missed++;
   }
   console.log(`\nclaw and bite from 40 starts: ${missed} missed, worst ${worst.toFixed(2)}` + check('many starts', 'missed', missed, !missed));
+}
+
+// the breath from all sorts of starts: the head must not flick sideways on the way, in the wind-up or as it fires
+{
+  const head = bone('head'), side = () => {          // the head's heading against the body's, read off its side-to-side axis
+    const x = V3(1, 0, 0).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())), d = Math.atan2(-x.z, x.x) - flight.info.yaw;
+    return Math.atan2(Math.sin(d), Math.cos(d)) * 180 / Math.PI;
+  };
+  let worst = 0;
+  for (let t = 0; t < 20; t++) {
+    start();
+    run(1 + t * .35, at => V3(at.pos.x + 8, at.pos.y, at.pos.z + (t % 3 - 1) * 5));
+    const a = (t % 7 - 3) * .6, yaw = flight.info.yaw + a, far = 4 + t % 26, at = flight.at.pos;
+    flight.attack('breath', V3(at.x + Math.sin(yaw) * far, Math.max(8, at.y + (t % 5 - 2) * 7), at.z + Math.cos(yaw) * far));
+    let prev = null;
+    for (let i = 0; i < 900; i++) {
+      for (let k = 0; k < 3; k++) flight.step(1 / 180);
+      flight.draw(1 / 60);
+      scene.updateMatrixWorld(true);
+      if (flight.state.startsWith('Lightning')) {
+        const now = side();
+        if (prev !== null) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin((now - prev) * Math.PI / 180), Math.cos((now - prev) * Math.PI / 180))) * 180 / Math.PI);
+        prev = now;
+      }
+    }
+    run(3, null);
+  }
+  console.log(`\nbreath from 20 starts: head swings at most ${worst.toFixed(1)} degrees in a frame` +
+    check('breath', 'head swinging sideways in a frame', worst.toFixed(1), worst <= LIMITS.snap));
 }
 
 // left and right in turn, as when A and D are tapped one after the other

@@ -104,6 +104,9 @@ The owner can run long simulations on their own machine if one is ever needed.
 - **Turning momentum:** it keeps its turning direction only while turning, or within 0.35 s after. Otherwise it takes the shortest way round, which for a reversal is through the side facing the viewer.
 
 ## Attacks
+
+- The head must not snap or flick in an attack, wind-up included (owner, 29 Dec 2026). It keeps facing the target
+  while the breath pours. `check:dragon` holds it to 3 degrees of sideways swing a frame.
 Click for a random one, or press `1`, `2`, `3`. Afterwards it stays where the fight took it.
 
 | | Claw | Bite | Breath |

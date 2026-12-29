@@ -42,9 +42,9 @@ textarea{background:var(--black);color:var(--text);border:1px solid var(--line);
 <style>
 html,body{margin:0;min-height:100%;background:var(--black);font-size:15px}
 main{max-width:380px;margin:auto;padding:0 12px 28px}
-.head{margin:0 -12px;padding:10px 16px;font-size:13px}
+.head{padding:10px 16px;font-size:13px}
 h1{font-size:44px;margin:26px 4px 0;line-height:1.1;border-bottom:4px solid var(--line);padding-bottom:6px}
-h2{font-size:21px;margin:22px 4px 6px;display:flex;align-items:center;gap:8px}
+h2{font-size:21px;margin:22px 4px 6px;display:flex;align-items:center;gap:8px;color:var(--bright)}     /* crimson on near black was hard to read */
 nav{margin-top:18px}
 nav a{display:flex;align-items:center;gap:10px;margin:2px 0;padding:11px 12px;border-radius:3px;color:var(--text);background:var(--panel);border-left:2px solid transparent}
 nav a:hover{text-decoration:none;background:var(--raise);border-left-color:var(--red)}
@@ -52,17 +52,25 @@ nav a .icon{color:var(--muted)}
 nav a.play{background:var(--red-deep);color:var(--bright);font-weight:600} nav a.play .icon{color:var(--bright)}
 h2 .icon{color:var(--red)}
 .folder{margin-left:8px;padding-left:8px;border-left:2px solid var(--line)}
-p{font-size:12px;color:var(--muted);text-align:center}
+p{font-size:13px;color:var(--muted);text-align:center}
 #update{font-weight:700} #update[hidden]{display:none}
+/* a wide screen: the two ways to play side by side, then the two folders side by side */
+@media (min-width:720px){
+  main{max-width:760px;padding:0 24px 32px}
+  h1{font-size:60px;margin-top:40px}
+  nav{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-items:start}
+  nav>a{padding:18px 16px;font-size:17px}
+}
 </style>
 </head>
 <body>
-<main>
 <div class="head titlebar"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Calvestine</div>
+<main>
 <h1>Calvestine</h1>
 <nav>
 <a class="play" href="game.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg> Play the game</a>
 <a href="course.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Obstacle course</a>
+<section>
 <h2><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg> View pages</h2>
 <div class="folder">
 <a href="dragon.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Dragon</a>
@@ -70,15 +78,18 @@ p{font-size:12px;color:var(--muted);text-align:center}
 <a href="wraith.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Wraith</a>
 <a href="bolt.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Lightning bolt</a>
 </div>
+</section>
+<section>
 <h2><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg> Earlier model demos</h2>
 <div class="folder">
 <a href="dragon-demo.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Dragon flight demo</a>
 <a href="wraith-demo.html"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Wraith model demo</a>
 </div>
+</section>
 </nav>
 <div class="rule"><svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg></div>
 <p>Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>
-<p>Version <span id="ver">fac3d0f</span> <a id="update" hidden>New version: tap to update</a></p>
+<p>Version <span id="ver">012bf0f</span> <a id="update" hidden>New version: tap to update</a></p>
 </main>
 <script>
 // Ask the server, past every cache, whether a newer build is out; on start and on coming back to the tab.

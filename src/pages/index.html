@@ -8,9 +8,9 @@
 <style>
 html,body{margin:0;min-height:100%;background:var(--black);font-size:15px}
 main{max-width:380px;margin:auto;padding:0 12px 28px}
-.head{margin:0 -12px;padding:10px 16px;font-size:13px}
+.head{padding:10px 16px;font-size:13px}
 h1{font-size:44px;margin:26px 4px 0;line-height:1.1;border-bottom:4px solid var(--line);padding-bottom:6px}
-h2{font-size:21px;margin:22px 4px 6px;display:flex;align-items:center;gap:8px}
+h2{font-size:21px;margin:22px 4px 6px;display:flex;align-items:center;gap:8px;color:var(--bright)}     /* crimson on near black was hard to read */
 nav{margin-top:18px}
 nav a{display:flex;align-items:center;gap:10px;margin:2px 0;padding:11px 12px;border-radius:3px;color:var(--text);background:var(--panel);border-left:2px solid transparent}
 nav a:hover{text-decoration:none;background:var(--raise);border-left-color:var(--red)}
@@ -18,17 +18,25 @@ nav a .icon{color:var(--muted)}
 nav a.play{background:var(--red-deep);color:var(--bright);font-weight:600} nav a.play .icon{color:var(--bright)}
 h2 .icon{color:var(--red)}
 .folder{margin-left:8px;padding-left:8px;border-left:2px solid var(--line)}
-p{font-size:12px;color:var(--muted);text-align:center}
+p{font-size:13px;color:var(--muted);text-align:center}
 #update{font-weight:700} #update[hidden]{display:none}
+/* a wide screen: the two ways to play side by side, then the two folders side by side */
+@media (min-width:720px){
+  main{max-width:760px;padding:0 24px 32px}
+  h1{font-size:60px;margin-top:40px}
+  nav{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-items:start}
+  nav>a{padding:18px 16px;font-size:17px}
+}
 </style>
 </head>
 <body>
-<main>
 <div class="head titlebar">%icon:description% Calvestine</div>
+<main>
 <h1>Calvestine</h1>
 <nav>
 <a class="play" href="game.html">%icon:bolt% Play the game</a>
 <a href="course.html">%icon:description% Obstacle course</a>
+<section>
 <h2>%icon:folder% View pages</h2>
 <div class="folder">
 <a href="dragon.html">%icon:description% Dragon</a>
@@ -36,11 +44,14 @@ p{font-size:12px;color:var(--muted);text-align:center}
 <a href="wraith.html">%icon:description% Wraith</a>
 <a href="bolt.html">%icon:description% Lightning bolt</a>
 </div>
+</section>
+<section>
 <h2>%icon:folder% Earlier model demos</h2>
 <div class="folder">
 <a href="dragon-demo.html">%icon:description% Dragon flight demo</a>
 <a href="wraith-demo.html">%icon:description% Wraith model demo</a>
 </div>
+</section>
 </nav>
 <div class="rule">%icon:bolt%</div>
 <p>Made with the help of AI (Claude, by Anthropic) &middot; <a href="https://github.com/adwaithhs/calvestine" target="_blank" rel="noopener">View on GitHub</a></p>

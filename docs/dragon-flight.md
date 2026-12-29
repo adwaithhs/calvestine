@@ -93,3 +93,14 @@ behind in one plane it should fly much as the demo does; compare there after cha
 
 Differences on purpose: any direction and a ground, a third-person view with none of the demo's background, lightning
 instead of fire, the charged burst, the game's model.
+
+## Head heading (`steady`, `gaze`)
+
+While flying, the head's heading is read where the snout points. In an attack the head rears until the snout is near
+vertical, where that reading flips, so it fades over to the head's side-to-side axis. Attacking, `gaze` (tilt) runs
+before `steady` (heading); flying, after it, which keeps the head quieter when steering left and right (0.72 of the
+body's turning against 0.83).
+
+## Fly the dragon: what it starts in
+
+The buildings course is the default (owner, 29 Dec 2026); its button goes to the open field.

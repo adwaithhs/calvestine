@@ -269,6 +269,7 @@ function show() {
   if (help.textContent !== text) help.textContent = text;
 }
 const clock = new THREE.Clock();
+setCourse(true);                  // the buildings course is what you start in; the button goes to the open field
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05) * slow;
   const t0 = performance.now();

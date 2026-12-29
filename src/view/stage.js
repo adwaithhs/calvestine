@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {addAtmosphere} from '../stage.js';
 
+// how much of the window the button panel takes: off the right side on a wide screen, off the bottom on a narrow one
+export function covered(bar) {
+  const beside = bar.offsetWidth < innerWidth * .6;
+  return beside ? {x: bar.classList.contains('closed') ? 0 : bar.offsetWidth, y: 0} : {x: 0, y: bar.offsetHeight};
+}
+
 export function createStage({distance, height = 0}) {
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -16,7 +22,8 @@ export function createStage({distance, height = 0}) {
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
-    camera.setViewOffset(innerWidth, innerHeight, 0, bar.offsetHeight / 2, innerWidth, innerHeight);   // centre the model above the buttons
+    const {x, y} = covered(bar);
+    camera.setViewOffset(innerWidth, innerHeight, x / 2, y / 2, innerWidth, innerHeight);   // centre the model in what the buttons leave
   };
   addEventListener('resize', resize);
   new ResizeObserver(resize).observe(bar); resize();

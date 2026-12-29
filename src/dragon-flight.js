@@ -598,8 +598,9 @@ function pose(dt,cruise,lead,fwd){
   clearWings(dt);
   root.rotation.set(pitch,yaw,-bank,'YXZ');
   const com=centreOfMass();root.position.copy(P).sub(com);root.updateMatrixWorld(true);
-  steady(dt);
-  gaze(dt);
+  // Attacking, the tilt comes first, so that it cannot disturb the heading. Flying, it comes second: the head then moves
+  // less when steering.
+  if(atk){gaze(dt);steady(dt)}else{steady(dt);gaze(dt)}
   snortNod();
   reach();
   rebound();
@@ -609,16 +610,26 @@ function pose(dt,cruise,lead,fwd){
 // The head holds a heading of its own in the world: it goes to where the dragon is going, smoothly and not fast, and
 // stays there while the body swings under it. The neck takes up the difference.
 let headYaw=90*r;
-const HEAD={rate:.55,follow:.9,reach:55},UP=new THREE.Vector3(0,1,0);
+const HEAD={rate:.55,follow:.9,reach:55},UP=new THREE.Vector3(0,1,0),side_=new THREE.Vector3();
+let byNose=1;
 function steady(dt){
   const to=atk?atk.prey:target,far=flat(to.x-P.x,to.z-P.z)>6;
   const bearing=Math.atan2(to.x-P.x,to.z-P.z);
   const goal=man?man.to:far&&Math.abs(off(bearing,course))<100*r?bearing:course;        // not at what it is backing away from
   headYaw=wrap(headYaw+clamp(wrap(goal-headYaw)*ease(HEAD.follow,dt),-HEAD.rate*dt,HEAD.rate*dt));
   headYaw=wrap(yaw+clamp(wrap(headYaw-yaw),-HEAD.reach*r,HEAD.reach*r));       // as far as the neck goes
-  const w=(1-strikeShape()[1])*(1-glance);
-  nose.set(0,0,1).applyQuaternion(bones.head.getWorldQuaternion(hq));
-  const err=wrap(headYaw-Math.atan2(nose.x,nose.z))*w;
+  // A claw or bite takes the neck over for the hit. The breath does not: letting go as it fired swung the head back
+  // towards the body in a tenth of a second.
+  const hit=strikeShape()[1],breathing=atk&&atk.kind==='breath',w=(breathing?1:1-hit)*(1-glance);
+  // Flying, the heading is where the snout points. Attacking, the head rears until the snout points straight up, where
+  // it has no compass heading (reading it there swung the neck sideways in the breath's wind-up), so it is read off the
+  // head's side-to-side axis. One fades into the other.
+  bones.head.getWorldQuaternion(hq);
+  side_.set(1,0,0).applyQuaternion(hq);nose.set(0,0,1).applyQuaternion(hq);
+  byNose+=((atk?0:1)-byNose)*ease(atk?6:2,dt);
+  const flying=Math.atan2(nose.x,nose.z),heading=flying*byNose+(flying+wrap(Math.atan2(-side_.z,side_.x)-flying))*(1-byNose);
+  const shake=breathing?Math.sin(atk.t*31)*2.5*r*hit:0;
+  const err=wrap(headYaw+shake-heading)*w;
   const q=new THREE.Quaternion(),pq=new THREE.Quaternion();
   for(const [n,share] of [['neck1',.25],['neck2',.25],['neck3',.25],['head',.25]]){
     const bone=bones[n];bone.parent.getWorldQuaternion(pq);q.setFromAxisAngle(UP,err*share);
@@ -628,12 +639,13 @@ function steady(dt){
 const nose=new THREE.Vector3(),eyeAt=new THREE.Vector3(),hq=new THREE.Quaternion();
 function gaze(dt){
   const at=atk?atk.prey:glance>.5?watch:target;bones.head.getWorldPosition(eyeAt);
-  const firing=atk&&atk.kind==='breath'&&atk.stage==='strike'&&atk.t>WIND*.8;
+  // 0..1, how far into pouring out the breath: it fades in, as a switch flicked the neck over in one frame
+  const firing=atk&&atk.kind==='breath'&&atk.stage==='strike'?sm(WIND*.5,WIND*1.2,atk.t):0;
   const want_=Math.atan2(at.y-eyeAt.y,Math.max(3,Math.hypot(at.x-eyeAt.x,at.z-eyeAt.z)));
-  const el=clamp(want_,firing?-65*r:-42*r,firing?15*r:-18*r);
-  gazeEl+=(el-gazeEl)*ease(firing?9:3,dt);
-  const w=firing?1:1-strikeShape()[1]*(atk&&atk.kind==='bite'?1:.4);
-  for(const [n,share] of firing?[['neck3',.5],['head',1]]:[['head',1]]){
+  const el=clamp(want_,lerp(-42,-65,firing)*r,lerp(-18,15,firing)*r);
+  gazeEl+=(el-gazeEl)*ease(lerp(3,9,firing),dt);
+  const w=lerp(1-strikeShape()[1]*(atk&&atk.kind==='bite'?1:.4),1,firing);
+  for(const [n,share] of [['neck3',.5*firing],['head',1]]){
     nose.set(0,-.47,.88).applyQuaternion(bones.head.getWorldQuaternion(hq)).normalize();
     bones[n].rotation.x-=clamp(gazeEl-Math.asin(clamp(nose.y,-1,1)),-55*r,55*r)*share*w;bones[n].updateWorldMatrix(true,true)}
 }
