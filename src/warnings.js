@@ -2,11 +2,56 @@
 import * as THREE from 'three';
 
 const glowing = (color, opacity = 1) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false});
-const Z = new THREE.Vector3(0, 0, 1);
-const stick = new THREE.BoxGeometry(1, 1, 1);                             // one straight piece of a bolt, along z
-const BOLTS = 9, KINKS = 4;
+const BOLTS = 9, KINKS = 6, TWIG = 3;                                    // pieces in a bolt and in one of its branches
+const PIECES = KINKS + 2 * TWIG;
 // a fixed jumble of numbers in -1..1, so that a bolt's shape depends only on how far the charge has got
 const jumble = n => ((Math.sin(n * 127.1) * 43758.5453) % 1);
+
+// One bolt: three-sided pieces along a kinked path, thin at both ends and thick in the middle, some forked.
+function createBolt(material) {
+  const geometry = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(PIECES * 18 * 3), 3);
+  geometry.setAttribute('position', at);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;                                             // its shape changes all the time
+  const dir = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  let used = 0;
+  function path(points, radius) {
+    const rings = points.map((p, k) => {
+      dir.subVectors(points[Math.min(k + 1, points.length - 1)], points[Math.max(k - 1, 0)]).normalize();
+      u.crossVectors(dir, up).normalize(); v.crossVectors(dir, u);
+      const r = radius(k / (points.length - 1));
+      return [0, 1, 2].map(c => p.clone().addScaledVector(u, r * Math.cos(c * 2.094)).addScaledVector(v, r * Math.sin(c * 2.094)));
+    });
+    for (let k = 0; k + 1 < rings.length; k++) for (let c = 0; c < 3; c++) {
+      const a = rings[k], b = rings[k + 1], d = (c + 1) % 3;
+      for (const p of [a[c], a[d], b[c], b[c], a[d], b[d]]) at.setXYZ(used++, p.x, p.y, p.z);
+    }
+  }
+  // from, to: the two ends. seed: which shape. thick: radius at the middle. forks: how many branches.
+  function shape(from, to, seed, wander, thick, forks) {
+    const kink = (n, size) => new THREE.Vector3(jumble(n), jumble(n + 1), jumble(n + 2)).multiplyScalar(size);
+    const trunk = Array.from({length: KINKS + 1}, (_, k) => {
+      const p = from.clone().lerp(to, k / KINKS);
+      return k > 0 && k < KINKS ? p.add(kink(seed + k * 5, wander)) : p;
+    });
+    const swell = s => thick * Math.sin(Math.PI * s);
+    used = 0;
+    path(trunk, swell);
+    for (let b = 0; b < forks; b++) {
+      const k = 2 + 2 * b, root = trunk[k], length = from.distanceTo(to) * (.42 - .1 * b);
+      // a branch leaves the trunk at an angle, heading back out, away from where the bolt is going
+      const way = from.clone().sub(to).normalize().add(kink(seed + 40 + b * 9, 1.5)).normalize();
+      const twig = Array.from({length: TWIG + 1}, (_, i) => {
+        const p = root.clone().addScaledVector(way, length * i / TWIG);
+        return i > 0 && i < TWIG ? p.add(kink(seed + 70 + b * 11 + i * 3, wander * .5)) : p;
+      });
+      path(twig, s => swell(k / KINKS) * .7 * (1 - s));
+    }
+    geometry.setDrawRange(0, used);
+    at.needsUpdate = true;
+  }
+  return {mesh, shape};
+}
 
 // body: the node the dragon model hangs from. head: its head bone. Both must be in their rest pose.
 export function createWarnings(body, head) {
@@ -38,8 +83,9 @@ export function createWarnings(body, head) {
   const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), glowing(0x3f6bff, .55));
   // not additive: against a pale sky an added glow washes out
   const bright = new THREE.MeshBasicMaterial({color: 0xeafcff}), deep = new THREE.MeshBasicMaterial({color: 0x3d7bff});
-  const bolts = Array.from({length: BOLTS}, (_, i) => Array.from({length: KINKS}, () => new THREE.Mesh(stick, i % 3 ? bright : deep)));
-  breath.add(core, shell, ...bolts.flat());
+  const bolts = Array.from({length: BOLTS}, (_, i) => createBolt(i % 3 ? bright : deep));
+  bright.side = deep.side = THREE.DoubleSide;
+  breath.add(core, shell, ...bolts.map(b => b.mesh));
 
   // ---- charged burst: a faceted shell assembles around the dragon, then bursts outward and throws off whoever is on it
   const all = new THREE.Box3();
@@ -64,7 +110,6 @@ export function createWarnings(body, head) {
   });
   body.add(burstShell);
 
-  const out = new THREE.Vector3();
   return function update(warning) {
     breath.visible = warning?.kind === 'breath';
     burstShell.visible = warning?.kind === 'burst';
@@ -78,22 +123,14 @@ export function createWarnings(body, head) {
       breath.position.copy(mouth).addScaledVector(ahead, r * .9);     // grows forward, out of the jaws
       core.rotation.set(t * 9, t * 13, 0); shell.rotation.set(-t * 7, -t * 5, t * 6);
       const flash = Math.floor(t * 36);                       // the bolts jump to new paths many times a charge
-      bolts.forEach((pieces, i) => {
+      bolts.forEach((bolt, i) => {
         const seed = i * 17 + flash * 31;
-        const from = new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3) * .6 + .2).normalize()
-          .multiplyScalar(r + reach * (.7 + 1.1 * t));
-        const on = jumble(seed + 4) < -.6 + 1.6 * t;           // more of them alive as the charge grows
-        let last = from;
-        pieces.forEach((piece, k) => {
-          const next = from.clone().multiplyScalar(1 - (k + 1) / KINKS);
-          if (k < KINKS - 1) next.add(out.set(jumble(seed + k * 5 + 5), jumble(seed + k * 5 + 6), jumble(seed + k * 5 + 7)).multiplyScalar(reach * .35));
-          const along = next.clone().sub(last), length = along.length(), thick = reach * .045 * (1 - k / (KINKS + 1)) * (i % 3 ? 1 : 1.6);
-          piece.visible = on;
-          piece.position.copy(last).addScaledVector(along, .5);
-          piece.quaternion.setFromUnitVectors(Z, along.normalize());
-          piece.scale.set(thick, thick, length);
-          last = next;
-        });
+        const way = new THREE.Vector3(jumble(seed + 1), jumble(seed + 2), jumble(seed + 3) * .6 + .2).normalize();
+        bolt.mesh.visible = jumble(seed + 4) < -.6 + 1.6 * t;     // more of them alive as the charge grows
+        if (!bolt.mesh.visible) return;
+        const from = way.clone().multiplyScalar(r + reach * (.8 + 1.1 * t));
+        const forks = i % 2 ? 0 : i % 4 ? 1 : 2;                  // about half are forked
+        bolt.shape(from, way.multiplyScalar(r * .8), seed + 5, reach * .22, reach * (i % 3 ? .05 : .065), forks);
       });
     } else {
       const release = THREE.MathUtils.clamp((t - .85) / .15, 0, 1);                   // the last part is the release
