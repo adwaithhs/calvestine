@@ -46,16 +46,26 @@ in `src/dragon-flight.js`).
 | S | fly backwards | |
 | A D | turn left, right | |
 | Space C | up, down | |
-| Shift | hurry | Held |
-| Q | turn round | The view swings with it |
+| Shift | speed: slow, normal, fast | Each press moves on. Normal leaves the speed to the dragon |
+| Q | turn round | The view stays. With auto on, looking back and pressing W does the same |
 | E | glide | Needs some speed; always sinks |
-| F | dive | Needs height |
+| F | dive | Needs height. With auto on, looking down and pressing W does the same |
 | R | keep flying | On by default on touch screens |
-| V | easy pace | |
 | 1 2 3 4 | claw, bite, breath, burst | Towards where you look; a click or tap attacks that spot |
 | X | snort | |
 | T | auto on or off | |
 | O P M | slow time, pause, mute | |
+
+### Camera and readout (owner's decisions, 29 Dec 2026)
+
+- The camera follows with a lag (`LAG` in `src/view/pilot.js`), so that the dragon's pushes and stops can be seen.
+- It never turns by itself: not in a turn round, not in an attack. Only dragging, the arrows and A D turn it.
+- It never jolts. A hit still freezes for a moment and throws shards.
+- A panel at the top left shows state, speed, height, climb, heading, pitch, bank, wing effort, flap and tuck, distance
+  to the target, camera lag and frame rate. Without numbers the owner could not tell what was happening.
+
+Asked and not yet decided: whether Q, E, F, R and T are needed at all. Q, F and gliding happen by themselves with auto
+on; R is the same as holding W; T only matters if Q, E and F stay.
 
 ## How the movement is made
 

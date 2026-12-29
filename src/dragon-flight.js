@@ -306,8 +306,8 @@ function drawPuffs(dt){
     f.m.scale.setScalar(.4+1.1*k);f.m.material.opacity=.45*(1-k)}}
 
 // ---------- hit: a freeze of a few frames, then the striking limb bounces back off what it struck
-let freeze=0,since=9,shake=0,setSwipe=false,swiped=false;
-function impact(power){freeze=.075*power;since=0;shake=.5*power;sfx.thud()}
+let freeze=0,since=9,setSwipe=false,swiped=false;
+function impact(power){freeze=.075*power;since=0;sfx.thud()}
 const bounce=()=>since<.6?(since/.085)*Math.exp(1-since/.085):0;
 function rebound(){
   const b=bounce();if(!atk||atk.kind==='breath'||b<.01)return;
@@ -578,7 +578,6 @@ function gaze(dt){
 let name='';
 function draw(dt){
   drawPuffs(dt);
-  shake*=Math.exp(-11*dt);
   marker.position.copy(target);marker.rotation.y=T*3;marker.visible=!atk;prey.rotation.y=T*2;
   for(const s of shards){if(s.life<=0){s.m.visible=false;continue}s.life-=dt;s.v.y-=G*dt;s.m.position.addScaledVector(s.v,dt);s.m.rotation.x+=dt*9;s.m.scale.setScalar(Math.max(0,s.life/.6))}
   name=(atk&&atk.stage==='strike'?({claw:'Claw strike',bite:'Bite',breath:'Lightning breath'}[atk.kind]):atk?'Closing in':tip?'Launching dive':man?'Reversing':fold>.45?'Plunging':V.length()<5?'Hovering':beat<.45?'Gliding':V.y>5?'Climbing':'Flying')+(plan.dive?'':(pace||plan.speed)<10?' · easy':(pace||plan.speed)>14?' · hurrying':'');}
@@ -591,12 +590,13 @@ return {
   reverse(on){reversing=on},                 // fly backwards towards a target behind, without turning
   pace(v){pace=v},                           // 0 leaves the speed to it
   get mode(){return {auto,...own}},
+  // what is driving the movement just now, for the pilot page's readout
+  get info(){return {effort,beat,fold,pitch,bank,yaw,planned:pace||plan.speed}},
   burst(){burstAt=0},
   sound:audio,
   mute(){muted=!muted;if(master)master.gain.value=muted?0:.6},
   get miss(){return atk&&atk.hit?atk.min:null},
   get state(){return noteLeft>0?note:burstAt!==null?'Charged burst':!auto&&!atk&&!man&&!tip?(own.dive?'Diving':own.hover?'Hovering':own.back?'Backing up':own.glide?'Gliding':name):name},
-  get at(){return {pos:P,vel:V,yaw,course,speed:V.length(),target,busy:!!(atk||man),attacking:!!atk,diving:own.dive||plan.dive||!!tip,
-    jolt:[Math.sin(T*97+since*140)*shake*.5,Math.sin(since*170)*shake*.5]}},
+  get at(){return {pos:P,vel:V,yaw,course,speed:V.length(),target,busy:!!(atk||man),attacking:!!atk,diving:own.dive||plan.dive||!!tip}},
 };
 }

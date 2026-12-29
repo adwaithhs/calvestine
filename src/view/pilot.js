@@ -1,11 +1,12 @@
 // Flying the dragon, to try out how it moves and attacks (dragon-flight.js). A test tool, not part of the game.
-// Third person: the camera stays behind it. WASD flies it, as in a game; you drag to look round.
+// Third person: the camera follows it with a lag, and only the player turns it. WASD flies it; you drag to look round.
 import * as THREE from 'three';
 import dragonGLB from '../../assets/models/dragon.glb';
 import {createDragon} from '../dragon.js';
 import {createDragonFlight} from '../dragon-flight.js';
 import {load} from '../load.js';
 import {addAtmosphere} from '../stage.js';
+import {createDebug} from '../debug.js';
 
 const renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -61,7 +62,9 @@ function row(label, items) {
 }
 const KEYS = {}, moves = flight.moves, mode = () => flight.mode;
 const held = new Set();                                    // keys, or their buttons, that are down
-let keep = matchMedia('(pointer: coarse)').matches, easy = false;
+let keep = matchMedia('(pointer: coarse)').matches;
+const SPEEDS = [['slow', 8], ['normal', 0], ['fast', 17]];    // 0 leaves the speed to the dragon
+let speed = 1;
 // a button that works while it is held, like its key
 function hold(div, name, code) {
   const b = document.createElement('button');
@@ -73,10 +76,16 @@ function hold(div, name, code) {
 }
 const fly = row('Fly (hold)', []);
 for (const [name, code] of [['W forward', 'KeyW'], ['S back', 'KeyS'], ['A left', 'KeyA'], ['D right', 'KeyD'],
-  ['Space up', 'Space'], ['C down', 'KeyC'], ['Shift hurry', 'ShiftLeft']]) hold(fly, name, code);
-row('Move', [['turn round (Q)', 'KeyQ', turnRound], ['glide (E)', 'KeyE', moves.glide, () => mode().glide],
-  ['dive (F)', 'KeyF', dive, () => mode().dive], ['keep flying (R)', 'KeyR', () => keep = !keep, () => keep],
-  ['easy (V)', 'KeyV', () => easy = !easy, () => easy]]);
+  ['Space up', 'Space'], ['C down', 'KeyC']]) hold(fly, name, code);
+const gear = document.createElement('button');
+gear.title = 'key: Shift';
+const shift = () => gear.textContent = `speed: ${SPEEDS[speed = (speed + 1) % SPEEDS.length][0]} (Shift)`;
+gear.textContent = 'speed: normal (Shift)';
+gear.onclick = () => { flight.sound(); shift(); gear.blur(); };
+KEYS.ShiftLeft = KEYS.ShiftRight = shift;
+fly.append(gear);
+row('Move', [['turn round (Q)', 'KeyQ', moves.turn], ['glide (E)', 'KeyE', moves.glide, () => mode().glide],
+  ['dive (F)', 'KeyF', dive, () => mode().dive], ['keep flying (R)', 'KeyR', () => keep = !keep, () => keep]]);
 row('Attack', [['claw (1)', 'Digit1', () => flight.attack('claw', ahead())], ['bite (2)', 'Digit2', () => flight.attack('bite', ahead())],
   ['breath (3)', 'Digit3', () => flight.attack('breath', ahead())], ['burst (4)', 'Digit4', () => flight.burst()]]);
 row('Mood', [['snort (X)', 'KeyX', moves.snort]]);
@@ -85,7 +94,7 @@ row('Other', [['auto (T)', 'KeyT', () => flight.setAuto(!mode().auto), () => mod
   ['mute (M)', 'KeyM', () => flight.mute()]]).append(state);
 const help = document.createElement('div');
 bar.append(help);
-const HELD = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+const HELD = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyC', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code] && !HELD.includes(e.code)) return;
   e.preventDefault(); flight.sound();
@@ -135,27 +144,22 @@ function place() {
     flight.point(aim.copy(at.vel).multiplyScalar(.4).add(at.pos), true);
   }
 }
-// the view turns with it, so that what was behind is now ahead
-function turnRound() {
-  const was = flight.at.course;
-  moves.turn();
-  if (flight.at.course !== was) turnView(flight.at.course - look, 0);
-}
 function dive() {
   if (flight.at.busy) return moves.dive();
   flight.point(toward(look, 0, aim).multiplyScalar(25).add(flight.at.pos).setY(Math.max(flight.at.pos.y - 28, 8)), true);
   moves.dive();
 }
-let aside = 0;                                             // swung out during an attack, to see past its body
-function view(dt = .016) {
+// The camera chases the dragon instead of being fixed to it, so its pushes and stops show on screen. It never turns or
+// shakes by itself.
+const LAG = 2.5;                                            // how fast it closes the gap, per second
+let followed = false;
+function view(dt) {
   const at = flight.at, far = 46 * zoom * Math.max(1, .9 / camera.aspect);
-  if (at.busy && !press?.dragged) look += Math.atan2(Math.sin(at.course - look), Math.cos(at.course - look)) * (1 - Math.exp(-2.5 * dt));
-  aside += ((at.attacking ? .85 : 0) - aside) * (1 - Math.exp(-2.5 * dt));
-  focus.copy(at.pos).y += 5;
-  camera.position.copy(toward(look + aside, tilt - .24, dir)).multiplyScalar(-far).add(focus);
+  aim.copy(at.pos).y += 5;
+  if (followed) focus.lerp(aim, 1 - Math.exp(-LAG * dt)); else { focus.copy(aim); followed = true; }
+  camera.position.copy(toward(look, tilt - .24, dir)).multiplyScalar(-far).add(focus);
   camera.position.y = Math.max(camera.position.y, 3);
-  camera.lookAt(toward(look + aside, tilt, dir).multiplyScalar(14).add(focus));
-  camera.position.x += at.jolt[0]; camera.position.y += at.jolt[1];
+  camera.lookAt(toward(look, tilt, dir).multiplyScalar(14).add(focus));
   const {x, z} = at.pos;
   ground.position.set(x, 0, z);
   grid.position.set(Math.round(x / 20) * 20, .05, Math.round(z / 20) * 20);
@@ -197,10 +201,21 @@ function step(dt) {
   const swing = THREE.MathUtils.clamp(axis('ArrowLeft', 'ArrowRight') + axis('KeyA', 'KeyD'), -1, 1), tip = axis('ArrowUp', 'ArrowDown');
   if (swing || tip) turnView(swing * 1.3 * dt, tip * 1.1 * dt);
   flight.reverse(held.has('KeyS') && !held.has('KeyW'));
-  flight.pace(held.has('ShiftLeft') || held.has('ShiftRight') ? 17 : easy ? 8 : 0);
+  flight.pace(SPEEDS[speed][1]);
   place();
   for (let i = 0; i < 3; i++) flight.step(dt / 3);
   flight.draw(dt);
+}
+// what the dragon is doing, in numbers
+document.body.append(Object.assign(document.createElement('div'), {id: 'dbg'}));
+const debug = createDebug(renderer, resize, ['all on', 'half resolution']);
+const deg = a => Math.round(THREE.MathUtils.radToDeg(a));
+function readout() {
+  const at = flight.at, i = flight.info;
+  return `${flight.state}\nspeed ${at.speed.toFixed(1)} (aims for ${i.planned})\nheight ${at.pos.y.toFixed(1)}\n` +
+    `climb ${at.vel.y.toFixed(1)}\nheading ${(deg(i.yaw) % 360 + 360) % 360}\npitch ${deg(i.pitch)}  bank ${deg(i.bank)}\n` +
+    `effort ${i.effort.toFixed(2)}  flap ${i.beat.toFixed(2)}  tuck ${i.fold.toFixed(2)}\ntarget ${at.target.distanceTo(at.pos).toFixed(0)} away\n` +
+    `camera ${focus.distanceTo(aim.copy(at.pos).setY(at.pos.y + 5)).toFixed(1)} behind\nauto ${mode().auto ? 'on' : 'off'}\n`;
 }
 function show() {
   state.textContent = flight.state;
@@ -212,9 +227,12 @@ function show() {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05) * slow;
+  const t0 = performance.now();
   if (playing && dt && !window.manual) step(dt);
-  view(dt || .016);
+  view(playing && !window.manual ? dt : 0);
   show();
+  const t1 = performance.now();
   renderer.render(scene, camera);
+  debug.frame(t0, true, t1 - t0, performance.now() - t1, slow < 1 ? 'slow' : '', readout());
 });
-if (location.hash.includes('test')) window.pilot = {flight, turnView, held, step: sec => { for (let i = 0; i < sec * 60; i++) step(1 / 60); view(); }};
+if (location.hash.includes('test')) window.pilot = {flight, turnView, held, step: sec => { for (let i = 0; i < sec * 60; i++) { step(1 / 60); view(1 / 60); } }, camera};

@@ -17,8 +17,8 @@ The dragon has only been tried in open sky. The controller is a test tool for it
 not have a playable dragon.
 
 - [ ] Controller UI for the dragon: pilot.html now runs the flight demo's flying and attacks on the game's dragon, with
-      lightning breath, the charged burst and a control for each move (owner to try, and say if more direct control is
-      needed). The game's own dragon still uses its simple wing clips
+      lightning breath, the charged burst, a lagging camera and a readout (owner is trying it; which move keys to keep is
+      open, see [dragon-flight.md](dragon-flight.md)). The game's own dragon still uses its simple wing clips
 - [ ] Wing membranes come apart at the joints when seen from behind or above (the demo only showed the side)
 - [ ] Have it move through a place like the game scene
 - [ ] Walking all over the moving dragon, tested on its own course like this one
