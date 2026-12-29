@@ -334,7 +334,7 @@ function updateView(real){
   hud(real,shown,color);
 }
 function hud(real,shown,color){
-  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.gliding?['GLIDING','#b48cff']:S.surge>0?['SURGE','#fff']:onWall()?['ON WALL','#ffd34d']:S.ground&&S.up.y<-.5?['UPSIDE DOWN','#ffd34d']:S.cling?['CLINGING','#6bc8ff']
+  const [state,c]=dart?['SLOW-MO  \u00b7  FOLLOWING DAGGER','#5bf']:aiming?['SLOW-MO  \u00b7  GOD\'S-EYE AIM','#5bf']:S.gliding?['GLIDING','#b48cff']:S.surge>0?['SURGE','#fff']:onWall()?['ON WALL','#b48cff']:S.ground&&S.up.y<-.5?['UPSIDE DOWN','#b48cff']:S.cling?['CLINGING','#6bc8ff']
     :S.ground?[onBeast(S.ground)?'RIDING THE BEAST':'ON FOOT',onBeast(S.ground)?'#6bc8ff':'#6fa']:S.hang>0?['FLOATING','#fff']:['FALLING','#e0484e'];
   $('state').textContent=state;$('state').style.color=c;
   $('slow').style.display=aiming||dart?'block':'none';
