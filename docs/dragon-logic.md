@@ -4,7 +4,8 @@ Written at the end of the work on the flight demo, and brought into the reposito
 numbers still match `assets/viewers/dragon.html` and `src/dragon-flight.js`. Where the code lives:
 [dragon-flight.md](dragon-flight.md).
 
-Changed since: the breath is lightning instead of fire, there is a charged burst (`4`), and the hills are gone.
+Changed since, on the pilot page: it flies in any direction, seen from behind, without the demo's background; the breath
+is lightning instead of fire; there is a charged burst (`4`). The attack keys and idle behaviour are as before.
 
 The goal is a natural, heavy, proud creature. It is not an aerodynamic simulation. Numbers below are the current values.
 

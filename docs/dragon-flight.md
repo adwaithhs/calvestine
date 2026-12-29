@@ -10,7 +10,8 @@ building anything that drives it. What was decided about how it behaves: [dragon
 | Try it | `src/view/pilot.js` (`dist/pilot.html`) | The test page: the module plus controls |
 | Model | `src/dragon.js` | Loading, collision, the simple wing clips the game still uses, charge warnings |
 
-The module flies in an upright plane seen from the side, in the demo's units (the game's model is 2.2 times that size).
+The demo flies side-on in one upright plane. The module flies any way round, over ground at height 0, in the demo's units
+(the game's model is 2.2 times that size).
 
 ## What it can do
 
@@ -35,12 +36,15 @@ The module flies in an upright plane seen from the side, in the demo's units (th
 
 ## Telling it what to do (the pilot page)
 
-With **auto** on (the default) it behaves as above. With auto off, the pointer only places the target, and the moves
-happen when asked. The code is `moves` and `setAuto` in `src/dragon-flight.js`.
+The view is third person, behind the dragon. Drag (or arrow keys) to look round, and it flies where you look; `F`
+stops it flying on, so that it arrives and hovers. A click or tap attacks that spot. With **auto** on (the default) it
+decides how to get there; with auto off it does only the moves asked for (`moves` and `setAuto` in
+`src/dragon-flight.js`; the camera is in `src/view/pilot.js`).
 
 | Key | Move | Notes |
 |---|---|---|
 | A | auto on or off | Any move or speed also turns it off |
+| F | keep flying on or off | |
 | D | dive | Needs the target well below; ends near the target's height |
 | T | turn round | It no longer turns by itself |
 | B | backwards | Only towards a target behind it |
@@ -66,10 +70,10 @@ S slow motion, Space pause, M mute.
 | Impact | Freeze, shake, the limb bounces back, shards | `impact`, `rebound`, `burst` |
 | Sound | Made in code: wingbeats, growl, inhale, swipe, thud, lightning, snort | `audio`, `sfx` |
 
-## Keeping the two the same
+## Keeping to the demo
 
-The module was made from the demo's code. With the same targets and no attacks, both give the same position, speed and
-heading; if a change to the module is not meant to alter the flying, check that against the demo (`window.setTarget`,
-`window.sim` and `window.probe` in the demo; `#test` on the pilot page).
+The module was made from the demo's code, then generalised from a plane to open air. For a target straight ahead or
+behind in one plane it should fly much as the demo does; compare there after changing the flying.
 
-Differences on purpose: lightning instead of fire, the charged burst, the game's model, no hills.
+Differences on purpose: any direction and a ground, a third-person view with none of the demo's background, lightning
+instead of fire, the charged burst, the game's model.

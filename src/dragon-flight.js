@@ -1,6 +1,7 @@
 // How the dragon flies and fights. This is the flight demo's logic (assets/viewers/dragon.html), driving the game's
 // dragon model, with lightning in place of its fire. view/pilot.js is where it is tried.
-// It flies in an upright plane: x across, y up. Distances are in the demo's units.
+// The demo flies side-on in one upright plane; here it flies any way round, over ground at y = 0. Distances are in the
+// demo's units. `course` is the heading it holds when it has no reason to face another way.
 import * as THREE from 'three';
 import {createBolt, BOLT} from './bolt.js';
 
@@ -11,7 +12,8 @@ export function createDragonFlight({dragon, scene, cam}){
 // ---- the model: the demo's frame is put round the game's one, so that positions come out in demo units
 const root=new THREE.Group();root.scale.setScalar(1/SC);scene.add(root);root.add(dragon.group);
 dragon.group.updateMatrixWorld(true);
-const bones={},mass=[];let halfW=40,halfH=25;
+const bones={},mass=[];
+const LOW=8;                                    // the lowest it flies to
 {const hips=dragon.group.getObjectByName('hips'),frame=hips.parent;
  dragon.group.position.copy(frame.position).negate();
  frame.traverse(o=>{if(o!==frame&&!o.isMesh&&o.name)bones[o.name]=o});
@@ -131,37 +133,37 @@ const sfx={
   zap:len=>{noise('highpass',2600,1800,.3,.01,len);noise('bandpass',900,300,.45,.01,len);tone('sawtooth',80,55,.3,.02,len,47)},
   snort:()=>{noise('bandpass',900,400,.3,.02,.18,2);tone('sawtooth',90,60,.12,.03,.25,30)}};
 
-const target=new THREE.Vector2(14,3),mouse=new THREE.Vector2(14,3);let moved=false;
+const target=new THREE.Vector3(30,30,0),mouse=target.clone();let moved=false;
 // ---- the body: position and velocity of the centre of mass, plus attitude
-const G=14,P=new THREE.Vector3(-14,0,0),V=new THREE.Vector3(6,0,0),A=new THREE.Vector3();
-let reverse=0,back=0,pitchSlow=0,gazeEl=-20*r,spin=0,spinAge=0,plan={speed:12,dive:false},think=0,tip=null,tipCool=0,swim=0,pathPitch=0,lastPitch=0,yaw=90*r,yawRate=0,pitch=0,bank=0,phase=0,effort=1,beat=1,fold=0,brake=0,side=1,man=null,cool=0,T=0;
+const G=14,P=new THREE.Vector3(0,30,0),V=new THREE.Vector3(6,0,0),A=new THREE.Vector3();
+let reverse=0,back=0,pitchSlow=0,gazeEl=-20*r,spin=0,spinAge=0,plan={speed:12,dive:false},think=0,tip=null,tipCool=0,swim=0,pathPitch=0,lastPitch=0,yaw=90*r,yawRate=0,pitch=0,bank=0,phase=0,effort=1,beat=1,fold=0,brake=0,course=90*r,man=null,cool=0,T=0;
 
 // ---- planner: try each option on a simple copy of the flight rules, a few seconds ahead, keep the cheapest
 const OPTIONS=[];for(const speed of [6,9,12,17])for(const dive of [false,true])OPTIONS.push({speed,dive});
-function wanted(o,px,py,vx,vy,tx,ty){const dx=tx-px,dy=ty-py,dist=Math.hypot(dx,dy),spd=Math.min(o.speed,Math.max(0,dist-(atk?.3:2))*(atk?1.3:.85));
-  let wx=dist?dx/dist*spd:0,wy=clamp(dy*.6,-7,o.speed*.65);
-  const remain=-dy+vy*.5;if(o.dive&&dy<-5)wy=-Math.min(30,Math.sqrt(30*Math.max(0,remain-1)));
-  return [wx,wy,remain]}
-function rollout(o,tx,ty){let px=P.x,py=P.y,vx=V.x,vy=V.y,e=effort,cost=0;const h=.1,diving=plan.dive||!!tip;
+const off=(to,from)=>wrap(to-from),flat=(x,z)=>Math.hypot(x,z);
+function wanted(o,p,v,t){const dx=t.x-p.x,dy=t.y-p.y,dz=t.z-p.z,dist=Math.hypot(dx,dy,dz),spd=Math.min(o.speed,Math.max(0,dist-(atk?.3:2))*(atk?1.3:.85));
+  const w=new THREE.Vector3(dist?dx/dist*spd:0,clamp(dy*.6,-7,o.speed*.65),dist?dz/dist*spd:0),remain=-dy+v.y*.5;
+  if(o.dive&&dy<-5)w.y=-Math.min(30,Math.sqrt(30*Math.max(0,remain-1)));
+  return [w,remain]}
+function rollout(o,t){const p=P.clone(),v=V.clone();let e=effort,cost=0;const h=.1,diving=plan.dive||!!tip;
   if(o.dive&&!diving)cost+=.35;                       // a dive has to be launched and pulled out of
   if(o.dive!==diving)cost+=.1;if(o.speed!==plan.speed)cost+=.15;   // do not dither
-  let delay=o.dive&&!diving?.7:0,dir=Math.sign(vx)||side;
-  for(let t=0;t<3.2;t+=h){
-    const [wx,wy,remain]=wanted({speed:o.speed,dive:o.dive&&delay<=0},px,py,vx,vy,tx,ty);delay-=h;
+  let delay=o.dive&&!diving?.7:0;
+  for(let s=0;s<3.2;s+=h){
+    const [w,remain]=wanted({speed:o.speed,dive:o.dive&&delay<=0},p,v,t);delay-=h;
     const tucked=o.dive&&delay<=0&&remain>6;
-    const goal=clamp(1+clamp((wy-vy)*1.2+wy*.55,-22,22)/G,.12,2.7)*(tucked?.2:1);
+    const goal=clamp(1+clamp((w.y-v.y)*1.2+w.y*.55,-22,22)/G,.12,2.7)*(tucked?.2:1);
     e+=(goal-e)*Math.min(1,3.5*h);
-    let ax=clamp((wx-vx)*1.2,-10,12);if(Math.sign(wx)&&Math.sign(wx)!==dir&&Math.abs(vx)<2)dir=Math.sign(wx);
-    const ay=G*(e-1)-vy*(tucked?.03:.55)-(tucked?9:0);
-    vx+=ax*h;vy+=ay*h;px+=vx*h;py+=vy*h;
-    const dist=Math.hypot(tx-px,ty-py),arrived=dist<3;
-    const work=e*e*(1.3-.4*sm(2,9,Math.hypot(vx,vy)))+Math.pow(Math.abs(vx)/11,3);                    // beating hard and flying fast both tire it
+    let ax=(w.x-v.x)*1.2,az=(w.z-v.z)*1.2;const k=Math.min(1,(ax*v.x+az*v.z<0?10:12)/(flat(ax,az)||1));
+    v.x+=ax*k*h;v.z+=az*k*h;v.y+=(G*(e-1)-v.y*(tucked?.03:.55)-(tucked?9:0))*h;p.addScaledVector(v,h);
+    const arrived=p.distanceTo(t)<3;
+    const work=e*e*(1.3-.4*sm(2,9,v.length()))+Math.pow(flat(v.x,v.z)/11,3);                    // beating hard and flying fast both tire it
     cost+=h*(.8*work + .2*(arrived?0:5));
-    if(Math.abs(py)>halfH-4)cost+=h*(Math.abs(py)-halfH+4)*2;
+    if(p.y<LOW-2)cost+=h*(LOW-2-p.y)*2;
   }
-  if(!o.dive)cost+=Math.max(0,P.y-ty-13)*.09;          // a long way down is worth tucking in for
-  const d=Math.hypot(tx-px,ty-py);return cost+Math.max(0,d-2)/9*(.8*1.3+.2*5)+Math.hypot(vx,vy)*(d<8?.12:0)}
-function replan(tx,ty){let best=null,bc=1e9;for(const o of OPTIONS){if(o.dive&&ty-P.y>-7)continue;const c=rollout(o,tx,ty);if(c<bc){bc=c;best=o}}
+  if(!o.dive)cost+=Math.max(0,P.y-t.y-13)*.09;          // a long way down is worth tucking in for
+  const d=p.distanceTo(t);return cost+Math.max(0,d-2)/9*(.8*1.3+.2*5)+v.length()*(d<8?.12:0)}
+function replan(t){let best=null,bc=1e9;for(const o of OPTIONS){if(o.dive&&t.y-P.y>-7)continue;const c=rollout(o,t);if(c<bc){bc=c;best=o}}
   // every dive begins with a wing stroke that throws the body over
   if(best.dive&&!plan.dive&&!tip&&tipCool<0&&!man){tip={t:0,from:pitch};tipCool=2}
   plan=best}
@@ -171,15 +173,14 @@ let atk=null,queued=null;
 const prey=new THREE.Mesh(new THREE.IcosahedronGeometry(.85),new THREE.MeshBasicMaterial({color:0xffc400}));prey.visible=false;scene.add(prey);
 const shards=Array.from({length:14},()=>{const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.4),new THREE.MeshBasicMaterial({color:0xffe27a}));m.visible=false;scene.add(m);return{m,v:new THREE.Vector3(),life:0}});
 function burst(p){for(const s of shards){s.m.visible=true;s.life=.6;s.m.position.copy(p);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(9+Math.random()*9)}}
-function attack(kind){
-  stopMoves();think=0;
-  const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),x:clamp(target.x,4-halfW,halfW-4),y:clamp(target.y,4-halfH,halfH-4)};
+function attack(kind,at=target){
+  const want={kind:kind||(['claw','bite','breath'][Math.random()*3|0]),at:at.clone().setY(Math.max(at.y,LOW-4))};
   if(atk){queued=want;return}
-  // keep facing the way it already faces if the prey is ahead or right here, and turn only if it is behind or there is no room
-  let s=(want.x-P.x)*side>-2?side:-side;
-  const room={claw:11,bite:13,breath:18}[want.kind];if(s>0&&want.x<room-halfW)s=-1;if(s<0&&want.x>halfW-room)s=1;
-  atk={...want,prey:new THREE.Vector3(want.x,want.y,0),stage:'approach',t:0,s,off:new THREE.Vector2(s*{claw:4.5,bite:6,breath:11}[want.kind],{claw:0,bite:1.5,breath:-3}[want.kind]),hit:false,weight:0,arm:'_R',min:99};
+  const head=flat(want.at.x-P.x,want.at.z-P.z)>2?Math.atan2(want.at.x-P.x,want.at.z-P.z):course;
+  atk={kind:want.kind,prey:want.at,head,stage:'approach',t:0,off:{along:{claw:4.5,bite:6,breath:11}[want.kind],up:{claw:0,bite:1.5,breath:-3}[want.kind]},hit:false,weight:0,arm:'_R',min:99};
   prey.position.copy(atk.prey);prey.visible=true;prey.scale.setScalar(1);sfx.growl()}
+// where the body has to be for the claw, jaws or breath to reach the prey
+const station=out=>out.set(atk.prey.x-Math.sin(atk.head)*atk.off.along,atk.prey.y-atk.off.up,atk.prey.z-Math.cos(atk.head)*atk.off.along);
 let WIND,STRIKE,HOLD,BACK;
 const TOUCH=1.6;   // the orb's radius plus the reach of a talon or tooth around the point being aimed
 const TIMING={claw:[.66,.23,.18,.8],bite:[.72,.19,.18,.75],breath:[.8,.2,1,.65]};
@@ -189,12 +190,12 @@ function attackClock(dt){
   if(!atk)return;[WIND,STRIKE,HOLD,BACK]=TIMING[atk.kind];atk.t+=dt;
   if(atk.stage==='approach'){
     const e=tip_of(atk,new THREE.Vector3()).sub(P);       // where the claw or jaws are relative to the body now
-    if(atk.kind!=='breath'){atk.off.x+=(atk.s*clamp(Math.abs(e.x),3,8)-atk.off.x)*ease(3,dt);atk.off.y+=(clamp(e.y,-2,4)-(atk.kind==='bite'?2.8:1.2)-atk.off.y)*ease(3,dt);}
-    const d=Math.hypot(atk.x-atk.off.x-P.x,atk.y-atk.off.y-P.y);
-    if(!man&&!tip&&atk.t>.25&&(d<4.5&&V.length()<14||atk.t>3.2)&&(Math.abs(wrap(atk.s*90*r-yaw))<50*r||atk.t>5)){atk.stage='strike';atk.t=0;atk.arm=Math.sin(yaw)>0?'_R':'_L';if(atk.kind==='breath')sfx.inhale();if(atk.kind==='claw')setSwipe=true}
+    if(atk.kind!=='breath'){atk.off.along+=(clamp(flat(e.x,e.z),3,8)-atk.off.along)*ease(3,dt);atk.off.up+=(clamp(e.y,-2,4)-(atk.kind==='bite'?2.8:1.2)-atk.off.up)*ease(3,dt);}
+    const d=station(new THREE.Vector3()).distanceTo(P);
+    if(!man&&!tip&&atk.t>.25&&(d<4.5&&V.length()<14||atk.t>3.2)&&(Math.abs(wrap(atk.head-yaw))<50*r||atk.t>5)){atk.stage='strike';atk.t=0;atk.arm=Math.sin(yaw)>0?'_R':'_L';if(atk.kind==='breath')sfx.inhale();if(atk.kind==='claw')setSwipe=true}
   }else if(atk.t>WIND+STRIKE+HOLD+BACK){
     atk=null;prey.visible=false;target.copy(mouse);
-    if(queued){const q=queued;queued=null;target.set(q.x,q.y);attack(q.kind)}
+    if(queued){const q=queued;queued=null;attack(q.kind,q.at)}
   }
 }
 function strikeShape(late=0){ // wind-up and strike amounts, 0..1; the strike accelerates into the contact
@@ -328,9 +329,10 @@ function idleClock(dt){
   else if((idleWait-=dt)<0){const k=idle===null&&Math.random()<.65?'look':'snort';idle={kind:k,t:0,len:k==='look'?3+Math.random()*1.5:1.3,puffed:false}}
   glance+=((idle&&idle.kind==='look'&&idle.t<idle.len-.8?1:0)-glance)*ease(2.6,dt);
 }
+const toViewer=()=>clamp(wrap(Math.atan2(cam.position.x-P.x,cam.position.z-P.z)-yaw),-1.35,1.35);
 function idlePose(){
   // a slow turn of the neck towards the viewer, chin up, looking along its nose
-  if(glance>.001){const d=clamp(wrap(-yaw),-1.35,1.35)*glance;
+  if(glance>.001){const d=toViewer()*glance;
     for(const [n,k] of [['neck1',.2],['neck2',.3],['neck3',.25],['head',.25]])bones[n].rotation.y+=d*k;
     bones.neck1.rotation.x-=7*glance*r;bones.head.rotation.z+=5*glance*r}
   if(idle&&idle.kind==='snort'){const u=idle.t;bones.chest.rotation.x+=(-4*sm(0,.3,u)*(1-sm(.3,.45,u))+2*sm(.3,.45,u)*(1-sm(.6,1.2,u)))*r}
@@ -342,7 +344,7 @@ function carriage(){
   if(w<.001)return;root.rotation.set(pitch,yaw,-bank,'YXZ');root.updateMatrixWorld(true);
   // the whole neck dips a little when the body noses down, and lifts a little when the body stands on its tail
   const deg=pitch/r,offset=-clamp(deg,0,40)*.6+clamp(-deg-40,0,40)*.3,a=new THREE.Vector3(),b=new THREE.Vector3();
-  const heading=yaw+(glance>.001?clamp(wrap(-yaw),-1.35,1.35)*glance:0),hx=Math.sin(heading),hz=Math.cos(heading);
+  const heading=yaw+(glance>.001?toViewer()*glance:0),hx=Math.sin(heading),hz=Math.cos(heading);
   ['neck1','neck2','neck3'].forEach((n,i)=>{const bone=bones[n],next=bones[['neck2','neck3','head'][i]];
     for(let k=0;k<2;k++){bone.getWorldPosition(a);next.getWorldPosition(b).sub(a);
       const flat=Math.hypot(b.x,b.z),ang=Math.atan2(b.y,b.x*hx+b.z*hz<-.25*flat?-flat:flat);
@@ -373,13 +375,13 @@ function setAuto(on){auto=on;stopMoves();think=0}
 const free=()=>{if(auto)setAuto(false);if(atk||man){say('Busy');return false}return true};
 const moves={
   turn(){if(!free())return;stopMoves();tip=null;plan={speed:own.speed,dive:false};
-    let turnBy=wrap(-side*90*r-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
-    man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)};side=-side},
+    course=wrap(course+Math.PI);let turnBy=wrap(course-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
+    man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)}},
   dive(){if(!free())return;if(target.y-P.y>-8)return say('Aim well below it to dive');
     stopMoves();own.dive=true;plan={speed:own.speed,dive:true};tip={t:0,from:pitch}},
-  back(){if(!free())return;const on=!own.back;stopMoves();own.back=on;if(on&&(target.x-P.x)*side>-3)say('Aim behind it to back up')},
+  back(){if(!free())return;const on=!own.back;stopMoves();own.back=on;if(on&&(target.x-P.x)*Math.sin(course)+(target.z-P.z)*Math.cos(course)>-3)say('Aim behind it to back up')},
   glide(){if(!free())return;const on=!own.glide;if(on&&V.length()<5)return say('Too slow to glide: fly somewhere first');stopMoves();own.glide=on},
-  hover(){if(!free())return;const on=!own.hover;stopMoves();if(on)own.hover={x:P.x+V.x*.4,y:P.y}},
+  hover(){if(!free())return;const on=!own.hover;stopMoves();if(on)own.hover=new THREE.Vector3(P.x+V.x*.4,Math.max(P.y,LOW),P.z+V.z*.4)},
   speed(v){if(auto)setAuto(false);own.speed=v;think=0},
   look(){if(atk||man)return say('Busy');idle={kind:'look',t:0,len:4,puffed:false,asked:true}},
   snort(){if(atk||man)return say('Busy');idle={kind:'snort',t:0,len:1.3,puffed:false,asked:true}},
@@ -389,35 +391,39 @@ function step(dt){
   if(freeze>0){freeze-=dt;return}
   since+=dt;noteLeft-=dt;const phaseWas=phase;
   T+=dt;cool-=dt;
-  if(!moved)target.set(Math.sin(T*.33)>0?halfW*.5:-halfW*.5,Math.sin(T*.5)*halfH*.35);
   attackClock(dt);idleClock(dt);
   if(setSwipe){setSwipe=false;swiped=false}
   if(atk&&atk.kind==='claw'&&atk.stage==='strike'&&!swiped&&atk.t>WIND){swiped=true;sfx.swipe()}
   const told=!auto&&!atk;                                             // doing what it was told, not what it would choose
   const anchor=told&&own.hover;
-  const gx0=atk?atk.x-atk.off.x:anchor?anchor.x:target.x,gy0=atk?atk.y-atk.off.y:anchor?anchor.y:target.y;
-  const tx=clamp(gx0,(atk?6:12)-halfW,halfW-(atk?6:12)),ty=clamp(gy0,(atk?6:9)-halfH,halfH-(atk?6:9));
-  const dx=tx-P.x,dy=ty-P.y,dist=Math.hypot(dx,dy);
+  const goal3=atk?station(new THREE.Vector3()):anchor?anchor.clone():target.clone();
+  goal3.y=Math.max(goal3.y,atk?LOW-3:LOW);
+  const tx=goal3.x-P.x,tz=goal3.z-P.z,dy=goal3.y-P.y,dist=flat(tx,tz);
+  const bearing=dist>.5?Math.atan2(tx,tz):course;
   // ---- decide: where to go, and whether this needs a reversal
-  if(atk&&!man&&Math.abs(atk.x-P.x)>1.5&&Math.sign(atk.x-P.x)===atk.s)side=atk.s;
-  const behind=told?own.back&&dx*side<-1:dx*side<0&&Math.abs(dx)<(atk?18:14)&&(!atk||atk.s===side);
-  if(!told&&Math.abs(dx)>6&&!behind&&!(atk&&atk.stage==='strike')){const want=Math.sign(dx);
-    if(want!==side&&Math.abs(dx)>10&&!man&&cool<0){let turnBy=wrap(want*90*r-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
-      man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)};side=want}
-    else if(!man)side=want}
+  if(atk&&!man&&dist>1.5&&Math.abs(off(bearing,atk.head))<90*r)course=atk.head;
+  const astern=Math.abs(off(bearing,course))>100*r;
+  const behind=told?own.back&&astern&&dist>1:astern&&dist<(atk?18:14)&&(!atk||Math.abs(off(atk.head,course))<.1);
+  if(!behind&&!(atk&&atk.stage==='strike')){
+    if(told){if(!astern&&dist>3)course=bearing}                 // told: it steers, but turns right round only when asked
+    else if(dist>6){
+      if(astern&&dist>10&&!man&&cool<0){let turnBy=wrap(bearing-yaw);if(spin&&Math.sign(turnBy)!==spin&&Math.abs(turnBy)>100*r)turnBy+=spin*Math.PI*2;
+        man={t:0,from:yaw,to:yaw+turnBy,fast:clamp(V.length()/14,0,1)};course=bearing}
+      else if(!man)course=bearing}}
   // a heavy body does not go straight up: aim behind while there is still much height to gain
-  const steep=sm(.7,2,dy/(Math.abs(dx)+1)),runup=atk||man||tip||told?0:clamp((dy-3)*.6,0,7)*steep;
+  const steep=sm(.7,2,dy/(dist+1)),runup=atk||man||tip||told?0:clamp((dy-3)*.6,0,7)*steep;
   back+=(runup-back)*ease(runup>back?2.5:1.5,dt);
-  const gx=clamp(tx-side*back,6-halfW,halfW-6),backing=!man&&!tip&&!plan.dive&&(back>.6&&(gx-P.x)*side<0||behind);
+  const hx=Math.sin(course),hz=Math.cos(course);
+  const g=new THREE.Vector3(goal3.x-hx*back,goal3.y,goal3.z-hz*back),backing=!man&&!tip&&!plan.dive&&(back>.6&&(g.x-P.x)*hx+(g.z-P.z)*hz<0||behind);
   tipCool-=dt;think-=dt;if(told){plan={speed:own.speed,dive:own.dive};if(own.dive&&!tip&&-dy+V.y*.5<6)own.dive=plan.dive=false}
-  else if(think<0){think=.2;if(atk&&atk.stage==='strike')plan={speed:9,dive:false};else{replan(gx,ty);if(atk)plan={speed:17,dive:plan.dive}}}
-  let [wx,wy,remain]=wanted(plan,P.x,P.y,V.x,V.y,gx,ty);if(backing)wx=clamp(wx,-8,8);      // slower in reverse
-  // told: forwards only, or backwards only. For anything the other way it has to be told to turn round.
-  if(told&&!man&&!own.hover)wx=own.back?-side*clamp(-side*wx,0,8):side*Math.max(0,side*wx);
-  // a glide ends by itself before it runs out of speed or room
-  if(own.glide&&(!told||V.length()<4||P.y<9-halfH||Math.abs(P.x)>halfW-9&&P.x*V.x>0))own.glide=false;
+  else if(think<0){think=.2;if(atk&&atk.stage==='strike')plan={speed:9,dive:false};else{replan(g);if(atk)plan={speed:17,dive:plan.dive}}}
+  const [want,remain]=wanted(plan,P,V,g);
+  const slower=8/(flat(want.x,want.z)||1);
+  if(backing&&slower<1){want.x*=slower;want.z*=slower}      // slower in reverse
+  if(told&&!man&&!own.hover&&astern){if(!own.back)want.x=want.z=0}       // the other way only by backing or turning
+  // a glide ends by itself before it runs out of speed or height
+  if(own.glide&&(!told||V.length()<4||P.y<LOW+1))own.glide=false;
   const gliding=told&&own.glide&&!man;
-  const want=new THREE.Vector3(wx,wy,-P.z*.7);
   const speed=V.length(),hs=Math.hypot(V.x,V.z),cruise=sm(2,9,speed);
   reverse+=((backing?1:0)-reverse)*ease(3,dt);
   let pitchGoal,yawGoalRate,bankGoal,kick=0,lead=0;
@@ -436,7 +442,7 @@ function step(dt){
     if(u>=1){man=null;cool=.5}
   }else{
     const moving=Math.hypot(want.x,want.z)>2.5;
-    const goal=atk&&atk.stage==='strike'?atk.s*86*r:backing?side*72*r:moving?Math.atan2(want.x,want.z):side*68*r;
+    const goal=atk&&atk.stage==='strike'?atk.head:backing?course:moving?Math.atan2(want.x,want.z):course;
     let err=wrap(goal-yaw);if(!atk&&spin&&Math.abs(err)>2.4&&Math.sign(err)!==spin)err+=spin*Math.PI*2;
     yawRate+=(clamp(err*2.2,-1.9,1.9)-yawRate)*ease(4,dt);yaw=wrap(yaw+yawRate*dt);
     lead=clamp(err,-1,1);
@@ -559,7 +565,7 @@ function pose(dt,cruise,lead,fwd){
 // carriage of the head: always looking down the nose, at the thing below if there is one. Held steady in the world.
 const nose=new THREE.Vector3(),eyeAt=new THREE.Vector3(),hq=new THREE.Quaternion();
 function gaze(dt){
-  const at=atk?atk.prey:{x:target.x,y:target.y,z:0};bones.head.getWorldPosition(eyeAt);
+  const at=atk?atk.prey:target;bones.head.getWorldPosition(eyeAt);
   const firing=atk&&atk.kind==='breath'&&atk.stage==='strike'&&atk.t>WIND*.8;
   const want_=Math.atan2(at.y-eyeAt.y,Math.max(3,Math.hypot(at.x-eyeAt.x,at.z-eyeAt.z)));
   const el=lerp(clamp(want_,firing?-65*r:-42*r,firing?15*r:-18*r),-13*r,glance);
@@ -573,15 +579,15 @@ function gaze(dt){
 let name='';
 function draw(dt){
   drawPuffs(dt);
-  shake*=Math.exp(-11*dt);const cd=cam.position.z;cam.position.x=Math.sin(T*97+since*140)*shake*.5;cam.position.y=cd*.08+Math.sin(since*170)*shake*.5;
-  marker.position.set(target.x,target.y,0);marker.rotation.y=T*3;marker.visible=!atk;prey.rotation.y=T*2;
+  shake*=Math.exp(-11*dt);
+  marker.position.copy(target);marker.rotation.y=T*3;marker.visible=!atk;prey.rotation.y=T*2;
   for(const s of shards){if(s.life<=0){s.m.visible=false;continue}s.life-=dt;s.v.y-=G*dt;s.m.position.addScaledVector(s.v,dt);s.m.rotation.x+=dt*9;s.m.scale.setScalar(Math.max(0,s.life/.6))}
   name=(atk&&atk.stage==='strike'?({claw:'Claw strike',bite:'Bite',breath:'Lightning breath'}[atk.kind]):atk?'Closing in':tip?'Launching dive':man?'Reversing':fold>.45?'Plunging':V.length()<5?'Hovering':beat<.45?'Gliding':V.y>5?'Climbing':'Flying')+(plan.dive?'':plan.speed<10?' · easy':plan.speed>14?' · hurrying':'');}
 
 return {
   step,draw,
-  bounds(w,h){halfW=w;halfH=h},
-  point(x,y){mouse.set(x,y);target.set(x,y);moved=true;lastMove=T},
+  // where to fly to. byHand: the player has just moved it, so it is not left alone
+  point(at,byHand){mouse.copy(at);target.copy(at);moved=true;if(byHand)lastMove=T},
   attack,moves,setAuto,
   get mode(){return {auto,...own}},
   burst(){burstAt=0},
@@ -589,6 +595,7 @@ return {
   mute(){muted=!muted;if(master)master.gain.value=muted?0:.6},
   get miss(){return atk&&atk.hit?atk.min:null},
   get state(){return noteLeft>0?note:burstAt!==null?'Charged burst':!auto&&!atk&&!man&&!tip?(own.dive?'Diving':own.hover?'Hovering':own.back?'Backing up':own.glide?'Gliding':name):name},
-  get at(){return {x:P.x,y:P.y,yaw,speed:V.length(),target}},
+  get at(){return {pos:P,yaw,course,speed:V.length(),target,busy:!!(atk||man),attacking:!!atk,diving:own.dive||plan.dive||!!tip,
+    jolt:[Math.sin(T*97+since*140)*shake*.5,Math.sin(since*170)*shake*.5]}},
 };
 }
